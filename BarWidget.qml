@@ -624,7 +624,7 @@ BarWidget {
           width: parent.width
           visible: root.colorThemeLocked
           textFormat: Text.PlainText
-          text: "Theme colors are locked. Choose CUSTOM to edit them."
+          text: "Preset theme applied. Choose CUSTOM to edit or match your Omarchy theme."
           color: root.settingsInk
           opacity: 0.55
           wrapMode: Text.WordWrap
@@ -635,8 +635,7 @@ BarWidget {
         Flow {
           width: parent.width
           spacing: Style.space(5)
-          enabled: !root.colorThemeLocked
-          opacity: root.colorThemeLocked ? 0.55 : 1
+          visible: !root.colorThemeLocked
 
           Repeater {
             model: root.gradientColors
@@ -674,6 +673,7 @@ BarWidget {
 
         Text {
           width: parent.width
+          visible: !root.colorThemeLocked
           textFormat: Text.PlainText
           text: root.gradientColors.length + " / " + root.maxColors + " colors"
           color: root.settingsInk
@@ -685,6 +685,7 @@ BarWidget {
         Column {
           width: parent.width
           spacing: Style.space(5)
+          visible: !root.colorThemeLocked
 
           Button {
             width: parent.width
@@ -739,7 +740,7 @@ BarWidget {
             required property var modelData
             width: settingsColumn.width
             height: Math.max(targetLabel.implicitHeight, targetSwatch.height)
-            opacity: root.colorThemeLocked ? 0.55 : 1
+            visible: !root.colorThemeLocked
 
             Text {
               id: targetLabel
