@@ -4,6 +4,22 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project
 uses [Semantic Versioning](https://semver.org).
 
+## [0.3.0] - 2026-12-07
+
+### Added
+
+- A Border FX settings widget in the bar. It exposes sliders for every
+  numeric look key, toggles for the boolean effects, a shiny/ripple switch,
+  and right-click reset on each slider. It writes the canonical
+  `plugins[]` entry through the control plane, so `shell.json` remains the
+  source of truth.
+
+### Fixed
+
+- Ported the Hyprland window plugin to Hyprland 0.57's rendering API:
+  moved headers, `CRenderContext`, the new pass-element signatures,
+  presentation accessors, and scissor handling.
+
 ## [0.2.1] - 2026-09-07
 
 ### Fixed

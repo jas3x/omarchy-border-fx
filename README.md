@@ -9,7 +9,7 @@ light. One configuration drives both surfaces: change the look once in
 theme ships an opinionated preset, so the ring takes its colors, light
 direction, and motion from the theme until you set keys of your own.
 
-> 0.2.1. Look keys and defaults may still change. After a Hyprland upgrade,
+> 0.3.0. Look keys and defaults may still change. After a Hyprland upgrade,
 > re-enable so the window ring rebuilds against the new compositor. If you
 > remove the plugin while the shell is down, leftover files stay; see
 > [Remove](#remove).
@@ -106,7 +106,9 @@ entry whose `id` is `wmfeht.border-fx`. There is no `config:` or
 }
 ```
 
-There is no settings UI. Edit `shell.json` and save:
+Or click the **FX** widget in the bar: it opens sliders for every numeric look key, toggles for the boolean effects, and a shiny/ripple switch. The widget writes the same `plugins[]` entry through the control plane, so `shell.json` stays the source of truth. Right-click a slider to reset it.
+
+You can also edit `shell.json` directly and save:
 
 - Chrome (panels, toasts) picks up changes immediately.
 - Windows follow a moment later: changes are debounced by about 150 ms,

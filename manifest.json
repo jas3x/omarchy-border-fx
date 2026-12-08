@@ -2,14 +2,24 @@
   "schemaVersion": 1,
   "id": "wmfeht.border-fx",
   "name": "Border FX",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "author": "wmfeht",
   "license": "MIT",
   "description": "Animated border effects for Omarchy. A ring of light around windows, panels, and notification toasts, rendered as a directional comet or traveling ripples and styled from a single config.",
   "kinds": [
-    "service"
+    "service",
+    "bar-widget"
   ],
   "entryPoints": {
-    "service": "Service.qml"
+    "service": "Service.qml",
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Border FX",
+    "description": "Tune border size, light direction, shimmer, ripple and motion.",
+    "category": "Appearance",
+    "allowMultiple": false,
+    "defaultSection": "right",
+    "defaults": {}
   }
 }
