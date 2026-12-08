@@ -365,7 +365,7 @@ void CShinyBorder::draw(Render::CRenderContext& ctx, PHLMONITOR pMonitor, float 
         data.box         = outerBox;
         data.angle       = drawAngle;
         data.time        = shaderTime;
-        data.pulseHz     = march ? -1.f : pulseU.pulseHz;
+        data.pulseHz     = march ? -std::max(motionHz(), 0.05f) : pulseU.pulseHz;
         data.lobe        = lobe;
         data.thickScale  = thickScale;
         data.mirror      = g_cfg.mirror->value();

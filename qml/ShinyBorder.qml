@@ -234,7 +234,9 @@ Item {
     property real roundingPower: root.roundingPower
     property real thick: root.borderSize * root.dpr * root._thickScale
     property real time: (root._pulseOn || root._rippleOn || root._marchOn) ? root._clockTime : 0
-    property real brightness: root._marchOn ? -1 : (root._pulseOn ? root.pulseHz : 0)
+    property real brightness: root._marchOn
+      ? -Math.max(root.motionHz, 0.05)
+      : (root._pulseOn ? root.pulseHz : 0)
     property real rippleFreq: root.rippleFreq
     property real rippleSpeed: root.rippleSpeed
     property real rippleGain: root.rippleGain
