@@ -65,6 +65,9 @@ pub const KEYS: &[KeySpec] = &[
     KeySpec { name: "activeOnly", kind: Kind::Bool, default: Default::Bool(true) },
     KeySpec { name: "pulse", kind: Kind::Bool, default: Default::Bool(false) },
     KeySpec { name: "pulseHz", kind: Kind::Float { min: 0.0, max: 4.0 }, default: Default::Num(0.4) },
+    KeySpec { name: "motion", kind: Kind::Str, default: Default::Str("none") },
+    KeySpec { name: "motionHz", kind: Kind::Float { min: 0.0, max: 4.0 }, default: Default::Num(0.25) },
+    KeySpec { name: "motionDepth", kind: Kind::Float { min: 0.0, max: 1.0 }, default: Default::Num(0.5) },
     KeySpec { name: "rippleFreq", kind: Kind::Float { min: 0.001, max: 0.2 }, default: Default::Num(0.025) },
     KeySpec { name: "rippleSpeed", kind: Kind::Float { min: 0.0, max: 40.0 }, default: Default::Num(2.0) },
     KeySpec { name: "rippleGain", kind: Kind::Float { min: 0.0, max: 2.0 }, default: Default::Num(0.85) },
@@ -122,6 +125,9 @@ mod tests {
         assert_eq!(d["shimmerHz"], 0.28);
         assert_eq!(d["mirror"], true);
         assert_eq!(d["pulse"], false);
+        assert_eq!(d["motion"], "none");
+        assert_eq!(d["motionHz"], 0.25);
+        assert_eq!(d["motionDepth"], 0.5);
         assert_eq!(d["gradient"].as_array().unwrap().len(), 2);
         assert_eq!(d["gradientCw"].as_array().unwrap().len(), 0);
         assert_eq!(d["gradientPositions"], "0 99");

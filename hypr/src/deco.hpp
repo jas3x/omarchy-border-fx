@@ -45,6 +45,11 @@ class CShinyBorder : public IHyprWindowDecoration {
     CBox                assignedBoxGlobal();
     ShinyEffect         effectMode() const;
     ShinyShimmerParams  shimmerParams() const;
+    ShinyMotion         motionMode() const;
+    float               motionHz() const;
+    float               motionDepth() const;
+    bool                motionWanted() const;
+    int                 timerTickMs() const;
     bool                rippleOn() const;
     bool                pulseWanted() const;
     void                startPulse();

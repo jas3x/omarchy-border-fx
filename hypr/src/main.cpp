@@ -113,6 +113,12 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
                                                                Config::Values::SIntValueOptions{.min = -1, .max = 20});
     g_cfg.pulseHz      = makeShared<Config::Values::CFloatValue>("plugin:shiny-border:pulse_hz", "Oscillation rate; 0 disables", 0.4,
                                                                  Config::Values::SFloatValueOptions{.min = 0.f, .max = 4.f});
+    g_cfg.motion       = makeShared<Config::Values::CStringValue>("plugin:shiny-border:motion",
+                                                                  "Motion layer: none, orbit, breathe, heartbeat or edge", "none");
+    g_cfg.motionHz     = makeShared<Config::Values::CFloatValue>("plugin:shiny-border:motion_hz", "Motion cycles per second; 0 disables", 0.25,
+                                                                 Config::Values::SFloatValueOptions{.min = 0.f, .max = 4.f});
+    g_cfg.motionDepth  = makeShared<Config::Values::CFloatValue>("plugin:shiny-border:motion_depth", "Motion strength, 0 to 1", 0.5,
+                                                                 Config::Values::SFloatValueOptions{.min = 0.f, .max = 1.f});
     g_cfg.shimmerHz    = makeShared<Config::Values::CFloatValue>("plugin:shiny-border:shimmer_hz", "Average shimmer retargets per second; 0 disables", 0.28,
                                                                  Config::Values::SFloatValueOptions{.min = 0.f, .max = 4.f});
     g_cfg.shimmerScaleMin = makeShared<Config::Values::CFloatValue>("plugin:shiny-border:shimmer_scale_min", "Lower bound of the shimmer size scale", 0.8,
@@ -174,6 +180,9 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     HyprlandAPI::addConfigValueV2(PHANDLE, g_cfg.shimmerDeg);
     HyprlandAPI::addConfigValueV2(PHANDLE, g_cfg.borderSize);
     HyprlandAPI::addConfigValueV2(PHANDLE, g_cfg.pulseHz);
+    HyprlandAPI::addConfigValueV2(PHANDLE, g_cfg.motion);
+    HyprlandAPI::addConfigValueV2(PHANDLE, g_cfg.motionHz);
+    HyprlandAPI::addConfigValueV2(PHANDLE, g_cfg.motionDepth);
     HyprlandAPI::addConfigValueV2(PHANDLE, g_cfg.shimmerHz);
     HyprlandAPI::addConfigValueV2(PHANDLE, g_cfg.shimmerScaleMin);
     HyprlandAPI::addConfigValueV2(PHANDLE, g_cfg.shimmerScaleMax);

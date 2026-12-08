@@ -21,6 +21,9 @@ struct SShinyConfig {
     SP<Config::Values::CIntValue>   shimmerDeg;
     SP<Config::Values::CIntValue>   borderSize;
     SP<Config::Values::CFloatValue> pulseHz;
+    SP<Config::Values::CStringValue> motion;
+    SP<Config::Values::CFloatValue> motionHz;
+    SP<Config::Values::CFloatValue> motionDepth;
     SP<Config::Values::CFloatValue> shimmerHz;
     SP<Config::Values::CFloatValue> shimmerScaleMin;
     SP<Config::Values::CFloatValue> shimmerScaleMax;

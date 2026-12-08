@@ -59,6 +59,38 @@ ShinyShimmerParams CShinyBorder::shimmerParams() const {
     };
 }
 
+ShinyMotion CShinyBorder::motionMode() const {
+    return shinyMotionMode(g_cfg.motion ? g_cfg.motion->value().c_str() : "none");
+}
+
+float CShinyBorder::motionHz() const {
+    return g_cfg.motionHz ? sc<float>(g_cfg.motionHz->value()) : 0.f;
+}
+
+float CShinyBorder::motionDepth() const {
+    return g_cfg.motionDepth ? sc<float>(g_cfg.motionDepth->value()) : 0.f;
+}
+
+bool CShinyBorder::motionWanted() const {
+    if (!g_cfg.enabled->value() || motionMode() == SHINY_MOTION_NONE || motionHz() <= 0.f)
+        return false;
+    if (!g_cfg.activeOnly->value())
+        return true;
+    const auto PWINDOW = m_window.lock();
+    return PWINDOW && PWINDOW == Desktop::focusState()->window();
+}
+
+int CShinyBorder::timerTickMs() const {
+    const auto mode = effectMode();
+    const bool ripple = rippleOn();
+    int        tick   = shinyTimerTickMs(mode, ripple, sc<float>(g_cfg.pulseHz->value()), sc<float>(g_cfg.shimmerHz->value()));
+    if (motionWanted()) {
+        const int motionTick = shinyPulseTickMs(motionHz());
+        tick = (mode == SHINY_EFFECT_NONE && !ripple) ? motionTick : std::min(tick, motionTick);
+    }
+    return tick;
+}
+
 bool CShinyBorder::rippleOn() const {
     return shinyEffectIsRipple(g_cfg.effect ? g_cfg.effect->value().c_str() : "");
 }
@@ -66,15 +98,15 @@ bool CShinyBorder::rippleOn() const {
 bool CShinyBorder::pulseWanted() const {
     const auto PWINDOW = m_window.lock();
     const bool focused = PWINDOW && PWINDOW == Desktop::focusState()->window();
-    return shinyTimerShouldRun(g_cfg.enabled->value(), effectMode(), rippleOn(), g_cfg.activeOnly->value(), focused);
+    return shinyTimerShouldRun(g_cfg.enabled->value(), effectMode(), rippleOn(), g_cfg.activeOnly->value(), focused)
+        || motionWanted();
 }
 
 void CShinyBorder::startPulse() {
     if (!g_pEventLoopManager)
         return;
 
-    const auto period = std::chrono::milliseconds(
-        shinyTimerTickMs(effectMode(), rippleOn(), sc<float>(g_cfg.pulseHz->value()), sc<float>(g_cfg.shimmerHz->value())));
+    const auto period = std::chrono::milliseconds(timerTickMs());
 
     if (!m_pulseTimer) {
         m_pulseTimer = makeShared<CEventLoopTimer>(
@@ -123,8 +155,7 @@ void CShinyBorder::onPulseTick(SP<CEventLoopTimer> self) {
 
     damageEntire();
     if (self)
-        self->updateTimeout(std::chrono::milliseconds(
-            shinyTimerTickMs(mode, rippleOn(), sc<float>(g_cfg.pulseHz->value()), sc<float>(g_cfg.shimmerHz->value()))));
+        self->updateTimeout(std::chrono::milliseconds(timerTickMs()));
 }
 
 void CShinyBorder::syncPulse() {
@@ -271,21 +302,25 @@ void CShinyBorder::draw(Render::CRenderContext& ctx, PHLMONITOR pMonitor, float 
 
     const auto mapped = shinyMapDrawBackends(shared, pMonitor->m_scale);
 
+    const double seconds =
+        std::chrono::duration<double>(Time::steadyNow() - g_pHyprRenderer->m_globalTimer.chrono()).count();
+
     const float baseAngle =
         shinyPinnedHeading(sc<int>(g_cfg.pinDeg->value()), sc<int>(g_cfg.angleOffset->value()));
 
-    const auto mode       = effectMode();
-    float      drawAngle  = baseAngle;
-    float      lobe       = sc<float>(g_cfg.lobe->value());
-    float      thickScale = 1.f;
+    const auto  mode        = effectMode();
+    const auto  motion      = motionMode();
+    const float motionPhase = shinyMotionPhase(seconds, motionHz());
+    float       drawAngle   = baseAngle;
+    float       lobe        = sc<float>(g_cfg.lobe->value());
+    float       thickScale  = 1.f;
     if (mode == SHINY_EFFECT_SHIMMER) {
         drawAngle  = shinyWrapAngle(baseAngle + m_shimmer.angle.value);
         lobe       = shinyShimmerLobe(lobe, m_shimmer.scale.value);
         thickScale = shinyShimmerThickScale(m_shimmer.scale.value);
     }
-
-    const double seconds =
-        std::chrono::duration<double>(Time::steadyNow() - g_pHyprRenderer->m_globalTimer.chrono()).count();
+    drawAngle  = shinyWrapAngle(drawAngle + shinyMotionAngle(motion, motionPhase));
+    thickScale *= shinyMotionThickScale(motion, motionPhase, motionDepth());
     // Shimmer is exclusive with pulse: zero uniforms take the shader's
     // nominal branch, and the shimmer channels modulate angle/lobe here.
     // Ripple keeps compositor time even when pulse is off (crest is f(time)).
@@ -313,9 +348,10 @@ void CShinyBorder::draw(Render::CRenderContext& ctx, PHLMONITOR pMonitor, float 
         data.rippleOriginX = g_cfg.rippleOriginX ? sc<float>(g_cfg.rippleOriginX->value()) : 0.5f;
         data.rippleOriginY = g_cfg.rippleOriginY ? sc<float>(g_cfg.rippleOriginY->value()) : 0.5f;
         data.rippleFade    = g_cfg.rippleFade ? sc<float>(g_cfg.rippleFade->value()) : 0.f;
-        data.specularHalo  = g_cfg.specularHalo && g_cfg.specularHalo->value() ? 1.f : 0.f;
-        data.haloExpandPx  = shinyHaloExpandPx(
-            shinyShaderThick(sc<float>(BORDERSIZE), sc<float>(pMonitor->m_scale)) * thickScale, data.specularHalo);
+        data.specularHalo  = (g_cfg.specularHalo && g_cfg.specularHalo->value()) || motion == SHINY_MOTION_EDGE ? 1.f : 0.f;
+        data.haloExpandPx  = std::max(
+            sc<float>(shinyHaloExpandPx(shinyShaderThick(sc<float>(BORDERSIZE), sc<float>(pMonitor->m_scale)) * thickScale, data.specularHalo)),
+            shinyMotionHaloPx(motion, motionPhase, motionDepth()));
         data.window      = m_window;
         g_pHyprRenderer->addPassElement(ctx, makeUnique<CShinyPassElement>(data, ctx));
         return;

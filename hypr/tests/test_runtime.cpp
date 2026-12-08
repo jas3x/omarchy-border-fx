@@ -819,10 +819,36 @@ static void checkRippleOriginFade() {
     CHECK(shinyRippleEnergy(0.9f, faded, 0.f) == 0.9f);
 }
 
+static void checkMotion() {
+    const float pi = std::acos(-1.f);
+
+    CHECK(shinyMotionMode("orbit") == SHINY_MOTION_ORBIT);
+    CHECK(shinyMotionMode("breathe") == SHINY_MOTION_BREATHE);
+    CHECK(shinyMotionMode("heartbeat") == SHINY_MOTION_HEARTBEAT);
+    CHECK(shinyMotionMode("edge") == SHINY_MOTION_EDGE);
+    CHECK(shinyMotionMode("") == SHINY_MOTION_NONE);
+    CHECK(shinyMotionMode("junk") == SHINY_MOTION_NONE);
+    CHECK(shinyMotionMode(nullptr) == SHINY_MOTION_NONE);
+
+    CHECK(std::fabs(shinyMotionPhase(0.5, 1.f) - pi) < 1e-5f);
+    CHECK(std::fabs(shinyMotionAngle(SHINY_MOTION_ORBIT, pi * 0.5f) - pi * 0.5f) < 1e-5f);
+    CHECK(shinyMotionAngle(SHINY_MOTION_BREATHE, pi * 0.5f) == 0.f);
+
+    CHECK(std::fabs(shinyMotionThickScale(SHINY_MOTION_BREATHE, pi * 0.5f, 0.5f) - 1.175f) < 1e-5f);
+    CHECK(shinyMotionThickScale(SHINY_MOTION_NONE, pi * 0.5f, 1.f) == 1.f);
+    CHECK(shinyMotionThickScale(SHINY_MOTION_HEARTBEAT, pi * 0.5f, 1.f) > 1.f);
+    CHECK(shinyHeartbeat(pi * 0.5f) > 0.f);
+
+    CHECK(std::fabs(shinyMotionHaloPx(SHINY_MOTION_EDGE, pi * 0.5f, 1.f) - 10.f) < 1e-5f);
+    CHECK(shinyMotionHaloPx(SHINY_MOTION_EDGE, -pi * 0.5f, 1.f) == 0.f);
+    CHECK(shinyMotionHaloPx(SHINY_MOTION_ORBIT, pi * 0.5f, 1.f) == 0.f);
+}
+
 int main() {
     checkShippedDecisions();
     checkPulseDecisions();
     checkEffectExclusivity();
+    checkMotion();
     checkRippleCrest();
     checkRippleOriginFade();
     checkPinnedHeading();

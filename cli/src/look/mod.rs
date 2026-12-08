@@ -46,6 +46,9 @@ pub struct Look {
     pub active_only: bool,
     pub pulse: bool,
     pub pulse_hz: f64,
+    pub motion: String,
+    pub motion_hz: f64,
+    pub motion_depth: f64,
     pub ripple_freq: f64,
     pub ripple_speed: f64,
     pub ripple_gain: f64,
@@ -85,6 +88,9 @@ impl Look {
         out.insert("activeOnly".into(), Value::Bool(self.active_only));
         out.insert("pulse".into(), Value::Bool(self.pulse));
         out.insert("pulseHz".into(), schema::num(self.pulse_hz));
+        out.insert("motion".into(), Value::String(self.motion.clone()));
+        out.insert("motionHz".into(), schema::num(self.motion_hz));
+        out.insert("motionDepth".into(), schema::num(self.motion_depth));
         out.insert("rippleFreq".into(), schema::num(self.ripple_freq));
         out.insert("rippleSpeed".into(), schema::num(self.ripple_speed));
         out.insert("rippleGain".into(), schema::num(self.ripple_gain));
@@ -144,6 +150,9 @@ impl Look {
             active_only: b(&m, "activeOnly", true),
             pulse: b(&m, "pulse", false),
             pulse_hz: f(&m, "pulseHz", 0.4),
+            motion: s(&m, "motion", "none"),
+            motion_hz: f(&m, "motionHz", 0.25),
+            motion_depth: f(&m, "motionDepth", 0.5),
             ripple_freq: f(&m, "rippleFreq", 0.025),
             ripple_speed: f(&m, "rippleSpeed", 2.0),
             ripple_gain: f(&m, "rippleGain", 0.85),

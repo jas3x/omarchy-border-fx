@@ -132,6 +132,20 @@ how Hyprland loads that file.
 
 An empty or omitted `effect` means `"shiny"`.
 
+## Motion
+
+`motion` adds a slower layer on top of either renderer:
+
+- `"none"` (default): no extra motion.
+- `"orbit"`: the highlight heading travels around the ring.
+- `"breathe"`: the ring thickness swells and settles.
+- `"heartbeat"`: a double-thump thickness pulse.
+- `"edge"`: a halo pushes outward past the border.
+
+`motionHz` sets cycles per second, and `motionDepth` sets strength from 0 to 1.
+The FX settings widget exposes all three: click MOTION to cycle the mode,
+then use the rate and depth sliders.
+
 ## Recipes
 
 Each snippet is a complete `plugins[]` entry. Add or change only the keys

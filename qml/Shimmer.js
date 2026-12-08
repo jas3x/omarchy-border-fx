@@ -159,3 +159,46 @@ function thickScale(scale) {
   var v = 1 + (scale - 1) * 0.35
   return v < 0.25 ? 0.25 : v
 }
+
+// ---- motion ------------------------------------------------------------
+// A second, slower layer on top of shimmer/pulse. `motion` selects the
+// shape, `motionHz` its cycle rate, `motionDepth` its strength. Twin of the
+// ShinyMotion helpers in hypr/src/shimmer.cpp.
+var MOTION_MODES = ["none", "orbit", "breathe", "heartbeat", "edge"]
+
+function motionMode(name) {
+  var s = String(name || "none")
+  return MOTION_MODES.indexOf(s) === -1 ? "none" : s
+}
+
+function motionPhase(seconds, hz) {
+  return Number(seconds) * Number(hz) * TAU
+}
+
+// Two decaying thumps per cycle: a strong one, then a weaker echo.
+function heartbeat(phase) {
+  var a = Math.pow(Math.max(Math.sin(phase), 0), 8)
+  var b = Math.pow(Math.max(Math.sin(phase - 0.9), 0), 8) * 0.6
+  return Math.max(a, b)
+}
+
+function motionAngle(mode, phase) {
+  return motionMode(mode) === "orbit" ? wrapAngle(phase) : 0
+}
+
+function motionThickScale(mode, phase, depth) {
+  var m = motionMode(mode)
+  var d = Math.max(0, Math.min(1, Number(depth)))
+  if (m === "breathe")
+    return 1 + d * 0.35 * Math.sin(phase)
+  if (m === "heartbeat")
+    return 1 + d * 0.6 * heartbeat(phase)
+  return 1
+}
+
+function motionHaloPx(mode, phase, depth) {
+  if (motionMode(mode) !== "edge")
+    return 0
+  var d = Math.max(0, Math.min(1, Number(depth)))
+  return d * 10 * (0.5 + 0.5 * Math.sin(phase))
+}

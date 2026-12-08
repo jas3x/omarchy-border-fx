@@ -40,6 +40,9 @@ Item {
   // wins). Twin of plugin:shiny-border:pulse / pulse_hz.
   property bool pulse: false
   property real pulseHz: 0.4
+  property string motion: "none"
+  property real motionHz: 0.25
+  property real motionDepth: 0.5
   property string effect: "shiny"
   property real rippleFreq: 0.025
   property real rippleSpeed: 2
@@ -78,17 +81,28 @@ Item {
   readonly property bool _pulseOn: _effectMode === "pulse"
   readonly property bool _rippleOn: effect === "ripple"
   readonly property real _baseAngle: Shimmer.pinnedHeading(pinDeg, angleOffset)
-  readonly property real _drawnAngle: _shimmerOn
+  readonly property bool _motionOn: Shimmer.motionMode(motion) !== "none" && motionHz > 0
+  readonly property real _motionPhase: Shimmer.motionPhase(_motionTime, motionHz)
+  readonly property real _motionAngle: Shimmer.motionAngle(motion, _motionPhase)
+  readonly property real _motionThick: Shimmer.motionThickScale(motion, _motionPhase, motionDepth)
+  readonly property real _motionHalo: Shimmer.motionHaloPx(motion, _motionPhase, motionDepth)
+  readonly property bool _edgeOn: Shimmer.motionMode(motion) === "edge"
+  readonly property int _tickMs: Math.min(
+      _shimmerOn ? Shimmer.tickMs(shimmerHz) : 1000,
+      _pulseOn ? Shimmer.tickMs(pulseHz) : 1000,
+      _rippleOn ? 16 : 1000,
+      _motionOn ? Shimmer.tickMs(motionHz) : 1000)
+  readonly property real _drawnAngle: Shimmer.wrapAngle((_shimmerOn
       ? Shimmer.wrapAngle(_baseAngle + _shimmerAngle)
-      : _baseAngle
+      : _baseAngle) + _motionAngle)
   readonly property real _drawnLobe: _shimmerOn
       ? Shimmer.lobe(lobe, _shimmerScale)
       : Math.max(lobe, 0.04)
-  readonly property real _thickScale: _shimmerOn
+  readonly property real _thickScale: (_shimmerOn
       ? Shimmer.thickScale(_shimmerScale)
-      : 1
+      : 1) * _motionThick
   readonly property real _haloBleed: Coverage.bleedPx(
-      borderSize * dpr * _thickScale, specularHalo ? 1 : 0) / Math.max(dpr, 1)
+      borderSize * dpr * _thickScale, (specularHalo || _edgeOn) ? 1 : 0) / Math.max(dpr, 1) + _motionHalo
   // On the RHI path, status often stays Uncompiled even while the shader
   // paints. Treat Error as the real failure; Compiled is a bonus.
   readonly property bool shaderOk: ring.status === ShaderEffect.Compiled
@@ -103,6 +117,7 @@ Item {
   property real _lastTickMs: 0
   property real _pulseTime: 0
   property real _clockTime: 0
+  property real _motionTime: 0
 
   onShimmerChanged: {
     if (!shimmer) {
@@ -224,7 +239,7 @@ Item {
     property real rippleOriginX: root.rippleOriginX
     property real rippleOriginY: root.rippleOriginY
     property real rippleFade: root.rippleFade
-    property real specularHalo: root.specularHalo ? 1 : 0
+    property real specularHalo: (root.specularHalo || root._edgeOn) ? 1 : 0
     property real haloBleedPx: root._haloBleed * root.dpr
     property real range: root._drawnLobe
     property real angle: root._drawnAngle
@@ -255,19 +270,22 @@ Item {
   }
 
   Timer {
-    interval: Shimmer.tickMs(root._shimmerOn ? root.shimmerHz : (root._pulseOn ? root.pulseHz : 0))
+    interval: root._tickMs
     repeat: true
     triggeredOnStart: true
-    running: root.visible && (root._shimmerOn || root._pulseOn || root._rippleOn)
+    running: root.visible && (root._shimmerOn || root._pulseOn || root._rippleOn || root._motionOn)
              && ring.status !== ShaderEffect.Error
     onRunningChanged: {
       if (!running) {
         root._lastTickMs = 0
         root._pulseTime = 0
         root._clockTime = 0
+        root._motionTime = 0
       }
     }
     onTriggered: {
+      if (root._motionOn)
+        root._motionTime = Date.now() / 1000
       if (root._rippleOn)
         root.stepClock()
       else if (root._pulseOn)

@@ -44,6 +44,9 @@ var DEFAULTS = {
   activeOnly: true,
   pulse: false,
   pulseHz: 0.4,
+  motion: "none",
+  motionHz: 0.25,
+  motionDepth: 0.5,
   rippleFreq: 0.025,
   rippleSpeed: 2,
   rippleGain: 0.85,
@@ -135,6 +138,8 @@ var INT_RANGE = {
 var FLOAT_RANGE = {
   shimmerHz: { min: 0, max: 4 },
   pulseHz: { min: 0, max: 4 },
+  motionHz: { min: 0, max: 4 },
+  motionDepth: { min: 0, max: 1 },
   shimmerScaleMin: { min: 0.2, max: 3 },
   shimmerScaleMax: { min: 0.2, max: 3 },
   lobe: { min: 0.04, max: 0.5 },

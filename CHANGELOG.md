@@ -13,6 +13,9 @@ uses [Semantic Versioning](https://semver.org).
   and right-click reset on each slider. It writes the canonical
   `plugins[]` entry through the control plane, so `shell.json` remains the
   source of truth.
+- A motion layer with `orbit`, `breathe`, `heartbeat`, and experimental
+  `edge` modes, tuned by `motionHz` and `motionDepth`. Motion works on both
+  windows and shell chrome.
 
 ### Fixed
 

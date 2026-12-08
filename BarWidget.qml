@@ -53,6 +53,18 @@ BarWidget {
     root.draft = next
   }
 
+  readonly property var motionModes: ["none", "orbit", "breathe", "heartbeat", "edge"]
+
+  function motionLabel(mode) {
+    return String(mode || "none").toUpperCase()
+  }
+
+  function cycleMotion() {
+    var i = root.motionModes.indexOf(String(root.current("motion") || "none"))
+    if (i < 0) i = 0
+    root.commit("motion", root.motionModes[(i + 1) % root.motionModes.length])
+  }
+
   function formatValue(key, value) {
     var n = Number(value)
     if (!isFinite(n)) return String(value)
@@ -234,6 +246,26 @@ BarWidget {
             cursorShape: Qt.PointingHandCursor
             onClicked: root.commit("effect", root.current("effect") === "ripple" ? "shiny" : "ripple")
           }
+        }
+
+        Button {
+          width: parent.width
+          text: "MOTION · " + root.motionLabel(root.current("motion"))
+          foreground: root.settingsInk
+          bordered: true
+          onClicked: root.cycleMotion()
+        }
+
+        SliderSetting {
+          settingKey: "motionHz"
+          label: "MOTION RATE"
+          visible: root.current("motion") !== "none"
+        }
+
+        SliderSetting {
+          settingKey: "motionDepth"
+          label: "MOTION DEPTH"
+          visible: root.current("motion") !== "none"
         }
 
         SliderSetting { settingKey: "borderSize"; label: "BORDER SIZE" }

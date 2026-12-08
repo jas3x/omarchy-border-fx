@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <string_view>
 
 bool shinyPulseShouldRun(bool enabled, bool pulse, float pulseHz, bool activeOnly, bool focused) {
     if (!enabled || !pulse || pulseHz <= 0.f)
@@ -130,4 +131,48 @@ float shinyShimmerLobe(float lobe, float scale) {
 
 float shinyShimmerThickScale(float scale) {
     return std::max(1.f + (scale - 1.f) * 0.35f, 0.25f);
+}
+
+ShinyMotion shinyMotionMode(const char* name) {
+    const std::string_view s = name ? std::string_view{name} : std::string_view{};
+    if (s == "orbit")
+        return SHINY_MOTION_ORBIT;
+    if (s == "breathe")
+        return SHINY_MOTION_BREATHE;
+    if (s == "heartbeat")
+        return SHINY_MOTION_HEARTBEAT;
+    if (s == "edge")
+        return SHINY_MOTION_EDGE;
+    return SHINY_MOTION_NONE;
+}
+
+float shinyMotionPhase(double seconds, float hz) {
+    constexpr float kTau = 6.28318530718f;
+    return static_cast<float>(seconds) * hz * kTau;
+}
+
+float shinyHeartbeat(float phase) {
+    const float a = std::pow(std::max(std::sin(phase), 0.f), 8.f);
+    const float b = std::pow(std::max(std::sin(phase - 0.9f), 0.f), 8.f) * 0.6f;
+    return std::max(a, b);
+}
+
+float shinyMotionAngle(ShinyMotion mode, float phase) {
+    return mode == SHINY_MOTION_ORBIT ? shinyWrapAngle(phase) : 0.f;
+}
+
+float shinyMotionThickScale(ShinyMotion mode, float phase, float depth) {
+    const float d = std::clamp(depth, 0.f, 1.f);
+    if (mode == SHINY_MOTION_BREATHE)
+        return 1.f + d * 0.35f * std::sin(phase);
+    if (mode == SHINY_MOTION_HEARTBEAT)
+        return 1.f + d * 0.6f * shinyHeartbeat(phase);
+    return 1.f;
+}
+
+float shinyMotionHaloPx(ShinyMotion mode, float phase, float depth) {
+    if (mode != SHINY_MOTION_EDGE)
+        return 0.f;
+    const float d = std::clamp(depth, 0.f, 1.f);
+    return d * 10.f * (0.5f + 0.5f * std::sin(phase));
 }
