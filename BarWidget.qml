@@ -225,7 +225,7 @@ BarWidget {
             anchors.verticalCenter: parent.verticalCenter
             checked: root.current("effect") === "ripple"
             foreground: root.settingsInk
-            onToggled: root.commit("effect", checked ? "ripple" : "shiny")
+            onToggled: root.commit("effect", root.current("effect") === "ripple" ? "shiny" : "ripple")
           }
         }
 
@@ -332,8 +332,8 @@ BarWidget {
       step: row.isInteger ? 1 : Math.max(0.001, (row.range.max - row.range.min) / 100)
       integer: row.isInteger
       value: root.current(row.settingKey)
-      onMoved: root.preview(row.settingKey, value)
-      onReleased: root.commit(row.settingKey, value)
+      onMoved: function(value) { root.preview(row.settingKey, value) }
+      onReleased: function(value) { root.commit(row.settingKey, value) }
       onRightClicked: root.reset(row.settingKey)
     }
   }
@@ -364,7 +364,7 @@ BarWidget {
       anchors.verticalCenter: parent.verticalCenter
       checked: !!root.current(toggleRow.settingKey)
       foreground: root.settingsInk
-      onToggled: root.commit(toggleRow.settingKey, checked)
+      onToggled: root.commit(toggleRow.settingKey, !root.current(toggleRow.settingKey))
     }
   }
 }
