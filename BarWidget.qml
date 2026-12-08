@@ -99,10 +99,12 @@ BarWidget {
     if (!root.queuedJson) return
     root.inFlightJson = root.queuedJson
     root.queuedJson = ""
+    restoreProc.command = ["bash", root.launcherPath, "shell-look", "restore", root.inFlightJson]
     restoreProc.running = true
   }
 
   function commit(key, value) {
+    root.preview(key, value)
     var changes = {}
     changes[key] = value
     root.queueEntry(root.buildEntry(changes, []))
@@ -134,7 +136,6 @@ BarWidget {
 
   Process {
     id: restoreProc
-    command: ["bash", root.launcherPath, "shell-look", "restore", root.inFlightJson]
     onExited: function(exitCode) {
       if (exitCode !== 0) console.warn(root.pluginId + ": settings restore exited " + exitCode)
       root.startNextRestore()
@@ -225,7 +226,13 @@ BarWidget {
             anchors.verticalCenter: parent.verticalCenter
             checked: root.current("effect") === "ripple"
             foreground: root.settingsInk
-            onToggled: root.commit("effect", root.current("effect") === "ripple" ? "shiny" : "ripple")
+            interactive: false
+          }
+
+          MouseArea {
+            anchors.fill: parent
+            cursorShape: Qt.PointingHandCursor
+            onClicked: root.commit("effect", root.current("effect") === "ripple" ? "shiny" : "ripple")
           }
         }
 
@@ -364,7 +371,13 @@ BarWidget {
       anchors.verticalCenter: parent.verticalCenter
       checked: !!root.current(toggleRow.settingKey)
       foreground: root.settingsInk
-      onToggled: root.commit(toggleRow.settingKey, !root.current(toggleRow.settingKey))
+      interactive: false
+    }
+
+    MouseArea {
+      anchors.fill: parent
+      cursorShape: Qt.PointingHandCursor
+      onClicked: root.commit(toggleRow.settingKey, !root.current(toggleRow.settingKey))
     }
   }
 }
