@@ -9,7 +9,8 @@
 #include <hyprland/src/config/ConfigManager.hpp>
 #include <hyprland/src/desktop/state/FocusState.hpp>
 #include <hyprland/src/desktop/state/WindowState.hpp>
-#include <hyprland/src/desktop/view/Window.hpp>
+#include <hyprland/src/desktop/view/window/Window.hpp>
+#include <hyprland/src/desktop/view/window/WindowPresentation.hpp>
 #include <hyprland/src/event/EventBus.hpp>
 #include <hyprland/src/helpers/memory/Memory.hpp>
 #include <hyprland/src/render/Renderer.hpp>
@@ -18,7 +19,7 @@ using namespace Hyprutils::Memory;
 using namespace Desktop::View;
 
 static CShinyBorder* shinyOn(PHLWINDOW window) {
-    for (auto& d : window->m_windowDecorations) {
+    for (auto& d : window->presentation().decorations()) {
         if (auto* shiny = dynamic_cast<CShinyBorder*>(d.get()))
             return shiny;
     }
@@ -28,7 +29,7 @@ static CShinyBorder* shinyOn(PHLWINDOW window) {
 static void attach(PHLWINDOW window) {
     if (!validMapped(window) || shinyOn(window))
         return;
-    HyprlandAPI::addWindowDecoration(PHANDLE, window, makeUnique<CShinyBorder>(window));
+    HyprlandAPI::addWindowDecoration(PHANDLE, window, makeShared<CShinyBorder>(window));
 }
 
 APICALL EXPORT std::string PLUGIN_API_VERSION() {
@@ -112,6 +113,12 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
                                                                Config::Values::SIntValueOptions{.min = -1, .max = 20});
     g_cfg.pulseHz      = makeShared<Config::Values::CFloatValue>("plugin:shiny-border:pulse_hz", "Oscillation rate; 0 disables", 0.4,
                                                                  Config::Values::SFloatValueOptions{.min = 0.f, .max = 4.f});
+    g_cfg.motion       = makeShared<Config::Values::CStringValue>("plugin:shiny-border:motion",
+                                                                  "Motion layer: none, orbit, breathe, heartbeat or edge", "none");
+    g_cfg.motionHz     = makeShared<Config::Values::CFloatValue>("plugin:shiny-border:motion_hz", "Motion cycles per second; 0 disables", 0.25,
+                                                                 Config::Values::SFloatValueOptions{.min = 0.f, .max = 4.f});
+    g_cfg.motionDepth  = makeShared<Config::Values::CFloatValue>("plugin:shiny-border:motion_depth", "Motion strength, 0 to 1", 0.5,
+                                                                 Config::Values::SFloatValueOptions{.min = 0.f, .max = 1.f});
     g_cfg.shimmerHz    = makeShared<Config::Values::CFloatValue>("plugin:shiny-border:shimmer_hz", "Average shimmer retargets per second; 0 disables", 0.28,
                                                                  Config::Values::SFloatValueOptions{.min = 0.f, .max = 4.f});
     g_cfg.shimmerScaleMin = makeShared<Config::Values::CFloatValue>("plugin:shiny-border:shimmer_scale_min", "Lower bound of the shimmer size scale", 0.8,
@@ -173,6 +180,9 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     HyprlandAPI::addConfigValueV2(PHANDLE, g_cfg.shimmerDeg);
     HyprlandAPI::addConfigValueV2(PHANDLE, g_cfg.borderSize);
     HyprlandAPI::addConfigValueV2(PHANDLE, g_cfg.pulseHz);
+    HyprlandAPI::addConfigValueV2(PHANDLE, g_cfg.motion);
+    HyprlandAPI::addConfigValueV2(PHANDLE, g_cfg.motionHz);
+    HyprlandAPI::addConfigValueV2(PHANDLE, g_cfg.motionDepth);
     HyprlandAPI::addConfigValueV2(PHANDLE, g_cfg.shimmerHz);
     HyprlandAPI::addConfigValueV2(PHANDLE, g_cfg.shimmerScaleMin);
     HyprlandAPI::addConfigValueV2(PHANDLE, g_cfg.shimmerScaleMax);
@@ -206,7 +216,9 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     g_cfg.generalBorderSize.emplace(kGeneralBorderSizeKey);
 
     g_onWindowOpen = Event::bus()->m_events.window.open.listen([](PHLWINDOW w) { attach(w); });
-    g_onFocus      = Event::bus()->m_events.window.active.listen([](PHLWINDOW, Desktop::eFocusReason) {
+    g_onFocus      = Event::bus()->m_events.window.active.listen([](PHLWINDOW active, Desktop::eFocusReason) {
+        if (auto* d = shinyOn(active))
+            d->triggerFocusFlare();
         for (auto& w : Desktop::windowState()->windows()) {
             if (auto* d = shinyOn(w)) {
                 d->syncExtents();

@@ -1,5 +1,31 @@
 # omarchy-border-fx
 
+A fork of [wmfeht/omarchy-border-fx](https://github.com/wmfeht/omarchy-border-fx),
+maintained by [jas3x](https://github.com/jas3x). Upstream’s Border FX look is
+unchanged; this fork adds a Hyprland 0.57 port, a visual settings panel, new
+motion modes, and a full color editor.
+
+## Fork additions
+
+- **Hyprland 0.57 support:** ported the window ring to the current
+  `CRenderContext` rendering API, moved headers, presentation accessors, and
+  pass-element signatures.
+- **Visual FX settings widget:** an `FX` bar widget with a scrollable settings
+  popup, sliders, toggles, per-effect dropdowns, and a draggable scrollbar.
+- **Scroll-safe controls:** sliders ignore mouse-wheel scrolling, so moving
+  through the settings list cannot change a value by accident.
+- **Motion modes:** Orbit, Breathe, Heartbeat, Edge, March, and Focus Flare.
+  Each effect has its own toggle and settings dropdown.
+- **Per-effect motion presets:** every motion effect remembers its own rate
+  and depth, with a reset-to-default button.
+- **Color editor:** a hue/saturation color wheel with brightness and alpha,
+  plus add/remove controls for up to five gradient stops.
+- **Color themes:** Matrix, Tokyo Night, Ember, Ice, Synthwave, Mono, or a fully
+  custom ramp. Preset themes lock the color controls until Custom is selected,
+  so leftover colors cannot partially override them.
+- **Theme matching:** clear color overrides to follow the current Omarchy
+  theme across windows and shell chrome.
+
 Animated border effects for [Omarchy](https://omarchy.org). The plugin
 draws a rounded-rect ring around Hyprland windows and Omarchy shell chrome
 (panels, notification toasts) and animates it with one of two renderers:
@@ -9,7 +35,7 @@ light. One configuration drives both surfaces: change the look once in
 theme ships an opinionated preset, so the ring takes its colors, light
 direction, and motion from the theme until you set keys of your own.
 
-> 0.2.1. Look keys and defaults may still change. After a Hyprland upgrade,
+> 0.3.0. Look keys and defaults may still change. After a Hyprland upgrade,
 > re-enable so the window ring rebuilds against the new compositor. If you
 > remove the plugin while the shell is down, leftover files stay; see
 > [Remove](#remove).
@@ -106,7 +132,9 @@ entry whose `id` is `wmfeht.border-fx`. There is no `config:` or
 }
 ```
 
-There is no settings UI. Edit `shell.json` and save:
+Or click the **FX** widget in the bar: it opens sliders for every numeric look key, mutually exclusive motion toggles with per-effect accordions, a shiny/ripple switch, and color swatches with a hue/saturation color wheel for up to five gradient stops, preset color themes including Matrix, or a custom ramp. A preset theme locks the color controls until you switch to Custom, so leftover colors cannot partially override it. The widget writes the same `plugins[]` entry through the control plane, so `shell.json` stays the source of truth. Right-click a slider to reset it.
+
+You can also edit `shell.json` directly and save:
 
 - Chrome (panels, toasts) picks up changes immediately.
 - Windows follow a moment later: changes are debounced by about 150 ms,
@@ -129,6 +157,23 @@ how Hyprland loads that file.
   draws.
 
 An empty or omitted `effect` means `"shiny"`.
+
+## Motion
+
+`motion` adds a slower layer on top of either renderer:
+
+- `"none"` (default): no extra motion.
+- `"orbit"`: the highlight heading travels around the ring.
+- `"breathe"`: the ring thickness swells and settles.
+- `"heartbeat"`: a double-thump thickness pulse.
+- `"edge"`: a halo pushes outward past the border.
+- `"march"`: a dashed pattern crawls around the perimeter.
+- `"flare"`: a sharp flare when a window gains focus (windows only).
+
+`motionHz` sets cycles per second, and `motionDepth` sets strength from 0 to 1.
+The FX settings widget gives each mode its own toggle and dropdown with rate
+and depth sliders, remembers separate values per mode, and has a reset to that
+mode's defaults.
 
 ## Recipes
 

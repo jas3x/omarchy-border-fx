@@ -8,9 +8,10 @@
 #include <vector>
 
 #include <hyprland/src/Compositor.hpp>
-#include <hyprland/src/desktop/Workspace.hpp>
+#include <hyprland/src/workspace/HLWorkspace.hpp>
 #include <hyprland/src/desktop/state/FocusState.hpp>
-#include <hyprland/src/desktop/view/Window.hpp>
+#include <hyprland/src/desktop/view/window/Window.hpp>
+#include <hyprland/src/desktop/view/window/WindowPresentation.hpp>
 #include <hyprland/src/output/Monitor.hpp>
 #include <hyprland/src/render/Renderer.hpp>
 #include <hyprland/src/render/decorations/DecorationPositioner.hpp>
@@ -58,6 +59,64 @@ ShinyShimmerParams CShinyBorder::shimmerParams() const {
     };
 }
 
+ShinyMotion CShinyBorder::motionMode() const {
+    return shinyMotionMode(g_cfg.motion ? g_cfg.motion->value().c_str() : "none");
+}
+
+float CShinyBorder::motionHz() const {
+    return g_cfg.motionHz ? sc<float>(g_cfg.motionHz->value()) : 0.f;
+}
+
+float CShinyBorder::motionDepth() const {
+    return g_cfg.motionDepth ? sc<float>(g_cfg.motionDepth->value()) : 0.f;
+}
+
+float CShinyBorder::focusFlareAmount() const {
+    if (!m_flareStart)
+        return 0.f;
+    const float t = std::chrono::duration<float>(std::chrono::steady_clock::now() - *m_flareStart).count() / 0.6f;
+    if (t >= 1.f)
+        return 0.f;
+    const float k = 1.f - std::max(t, 0.f);
+    return k * k;
+}
+
+void CShinyBorder::triggerFocusFlare() {
+    if (!g_cfg.enabled->value() || motionMode() != SHINY_MOTION_FLARE)
+        return;
+    m_flareStart = std::chrono::steady_clock::now();
+    startPulse();
+    damageEntire();
+}
+
+bool CShinyBorder::motionWanted() const {
+    if (!g_cfg.enabled->value() || motionMode() == SHINY_MOTION_NONE)
+        return false;
+    if (motionMode() == SHINY_MOTION_FLARE)
+        return focusFlareAmount() > 0.f;
+    if (motionHz() <= 0.f)
+        return false;
+    if (!g_cfg.activeOnly->value())
+        return true;
+    const auto PWINDOW = m_window.lock();
+    return PWINDOW && PWINDOW == Desktop::focusState()->window();
+}
+
+int CShinyBorder::timerTickMs() const {
+    const auto mode = effectMode();
+    const bool ripple = rippleOn();
+    int        tick   = shinyTimerTickMs(mode, ripple, sc<float>(g_cfg.pulseHz->value()), sc<float>(g_cfg.shimmerHz->value()));
+    if (motionWanted()) {
+        const int motionTick = shinyPulseTickMs(motionHz());
+        tick = (mode == SHINY_EFFECT_NONE && !ripple) ? motionTick : std::min(tick, motionTick);
+        if (motionMode() == SHINY_MOTION_MARCH)
+            tick = std::min(tick, 33);
+        if (motionMode() == SHINY_MOTION_FLARE && focusFlareAmount() > 0.f)
+            tick = std::min(tick, 16);
+    }
+    return tick;
+}
+
 bool CShinyBorder::rippleOn() const {
     return shinyEffectIsRipple(g_cfg.effect ? g_cfg.effect->value().c_str() : "");
 }
@@ -65,15 +124,15 @@ bool CShinyBorder::rippleOn() const {
 bool CShinyBorder::pulseWanted() const {
     const auto PWINDOW = m_window.lock();
     const bool focused = PWINDOW && PWINDOW == Desktop::focusState()->window();
-    return shinyTimerShouldRun(g_cfg.enabled->value(), effectMode(), rippleOn(), g_cfg.activeOnly->value(), focused);
+    return shinyTimerShouldRun(g_cfg.enabled->value(), effectMode(), rippleOn(), g_cfg.activeOnly->value(), focused)
+        || motionWanted();
 }
 
 void CShinyBorder::startPulse() {
     if (!g_pEventLoopManager)
         return;
 
-    const auto period = std::chrono::milliseconds(
-        shinyTimerTickMs(effectMode(), rippleOn(), sc<float>(g_cfg.pulseHz->value()), sc<float>(g_cfg.shimmerHz->value())));
+    const auto period = std::chrono::milliseconds(timerTickMs());
 
     if (!m_pulseTimer) {
         m_pulseTimer = makeShared<CEventLoopTimer>(
@@ -122,8 +181,7 @@ void CShinyBorder::onPulseTick(SP<CEventLoopTimer> self) {
 
     damageEntire();
     if (self)
-        self->updateTimeout(std::chrono::milliseconds(
-            shinyTimerTickMs(mode, rippleOn(), sc<float>(g_cfg.pulseHz->value()), sc<float>(g_cfg.shimmerHz->value()))));
+        self->updateTimeout(std::chrono::milliseconds(timerTickMs()));
 }
 
 void CShinyBorder::syncPulse() {
@@ -190,13 +248,13 @@ CBox CShinyBorder::assignedBoxGlobal() {
     if (!PWINDOW->m_workspace)
         return box;
 
-    if (!PWINDOW->m_pinned)
+    if (!(PWINDOW->m_state & WINDOW_STATE_PINNED))
         box.translate(PWINDOW->m_workspace->m_renderOffset->value());
 
     return box;
 }
 
-void CShinyBorder::draw(PHLMONITOR pMonitor, float const& a) {
+void CShinyBorder::draw(Render::CRenderContext& ctx, PHLMONITOR pMonitor, float const& a, const Render::SWindowRenderPresentation& presentation) {
     if (!validMapped(m_window)) {
         stopPulse();
         return;
@@ -222,7 +280,7 @@ void CShinyBorder::draw(PHLMONITOR pMonitor, float const& a) {
         return;
 
     CBox outerBox = assignedBoxGlobal()
-                        .translate(-pMonitor->m_position + PWINDOW->m_floatingOffset)
+                        .translate(-pMonitor->m_position + PWINDOW->presentation().floatingOffset())
                         .scale(pMonitor->m_scale)
                         .round();
 
@@ -230,9 +288,9 @@ void CShinyBorder::draw(PHLMONITOR pMonitor, float const& a) {
         return;
 
     ShinyDrawShared shared{
-        .rounding      = sc<int>(PWINDOW->rounding() * pMonitor->m_scale),
-        .outerRound    = sc<int>((PWINDOW->rounding() + BORDERSIZE) * pMonitor->m_scale),
-        .roundingPower = PWINDOW->roundingPower(),
+        .rounding      = sc<int>(PWINDOW->presentation().rounding() * pMonitor->m_scale),
+        .outerRound    = sc<int>((PWINDOW->presentation().rounding() + BORDERSIZE) * pMonitor->m_scale),
+        .roundingPower = PWINDOW->presentation().roundingPower(),
         .a             = a,
         .borderSize    = BORDERSIZE,
         .colA          = sc<uint64_t>(g_cfg.colA->value()),
@@ -270,28 +328,36 @@ void CShinyBorder::draw(PHLMONITOR pMonitor, float const& a) {
 
     const auto mapped = shinyMapDrawBackends(shared, pMonitor->m_scale);
 
+    const double seconds =
+        std::chrono::duration<double>(Time::steadyNow() - g_pHyprRenderer->m_globalTimer.chrono()).count();
+
     const float baseAngle =
         shinyPinnedHeading(sc<int>(g_cfg.pinDeg->value()), sc<int>(g_cfg.angleOffset->value()));
 
-    const auto mode       = effectMode();
-    float      drawAngle  = baseAngle;
-    float      lobe       = sc<float>(g_cfg.lobe->value());
-    float      thickScale = 1.f;
+    const auto  mode        = effectMode();
+    const auto  motion      = motionMode();
+    const float motionPhase = shinyMotionPhase(seconds, motionHz());
+    float       drawAngle   = baseAngle;
+    float       lobe        = sc<float>(g_cfg.lobe->value());
+    float       thickScale  = 1.f;
     if (mode == SHINY_EFFECT_SHIMMER) {
         drawAngle  = shinyWrapAngle(baseAngle + m_shimmer.angle.value);
         lobe       = shinyShimmerLobe(lobe, m_shimmer.scale.value);
         thickScale = shinyShimmerThickScale(m_shimmer.scale.value);
     }
-
-    const double seconds =
-        std::chrono::duration<double>(Time::steadyNow() - g_pHyprRenderer->m_globalTimer.chrono()).count();
+    drawAngle  = shinyWrapAngle(drawAngle + shinyMotionAngle(motion, motionPhase));
+    const float flare = motion == SHINY_MOTION_FLARE ? focusFlareAmount() : 0.f;
+    thickScale *= shinyMotionThickScale(motion, motionPhase, motionDepth()) * (1.f + motionDepth() * 0.8f * flare);
+    lobe       *= shinyMotionLobeScale(motion, motionPhase, motionDepth()) * (1.f + motionDepth() * 0.3f * flare);
     // Shimmer is exclusive with pulse: zero uniforms take the shader's
     // nominal branch, and the shimmer channels modulate angle/lobe here.
     // Ripple keeps compositor time even when pulse is off (crest is f(time)).
     const bool ripple = rippleOn();
-    const auto pulseU = shinyPulseUniforms(mode == SHINY_EFFECT_PULSE, seconds, sc<float>(g_cfg.pulseHz->value()));
-    const float shaderTime =
-        shinyShaderTime(mode == SHINY_EFFECT_PULSE, ripple, seconds, sc<float>(g_cfg.pulseHz->value()));
+    const bool march  = motion == SHINY_MOTION_MARCH;
+    const auto pulseU = shinyPulseUniforms(!march && mode == SHINY_EFFECT_PULSE, seconds, sc<float>(g_cfg.pulseHz->value()));
+    const float shaderTime = march
+        ? static_cast<float>(seconds)
+        : shinyShaderTime(mode == SHINY_EFFECT_PULSE, ripple, seconds, sc<float>(g_cfg.pulseHz->value()));
 
     if (ensureShinyShader()) {
         CShinyPassElement::SData data;
@@ -299,7 +365,7 @@ void CShinyBorder::draw(PHLMONITOR pMonitor, float const& a) {
         data.box         = outerBox;
         data.angle       = drawAngle;
         data.time        = shaderTime;
-        data.pulseHz     = pulseU.pulseHz;
+        data.pulseHz     = march ? -std::max(motionHz(), 0.05f) : pulseU.pulseHz;
         data.lobe        = lobe;
         data.thickScale  = thickScale;
         data.mirror      = g_cfg.mirror->value();
@@ -312,11 +378,12 @@ void CShinyBorder::draw(PHLMONITOR pMonitor, float const& a) {
         data.rippleOriginX = g_cfg.rippleOriginX ? sc<float>(g_cfg.rippleOriginX->value()) : 0.5f;
         data.rippleOriginY = g_cfg.rippleOriginY ? sc<float>(g_cfg.rippleOriginY->value()) : 0.5f;
         data.rippleFade    = g_cfg.rippleFade ? sc<float>(g_cfg.rippleFade->value()) : 0.f;
-        data.specularHalo  = g_cfg.specularHalo && g_cfg.specularHalo->value() ? 1.f : 0.f;
-        data.haloExpandPx  = shinyHaloExpandPx(
-            shinyShaderThick(sc<float>(BORDERSIZE), sc<float>(pMonitor->m_scale)) * thickScale, data.specularHalo);
+        data.specularHalo  = (g_cfg.specularHalo && g_cfg.specularHalo->value()) || motion == SHINY_MOTION_EDGE ? 1.f : 0.f;
+        data.haloExpandPx  = std::max(
+            sc<float>(shinyHaloExpandPx(shinyShaderThick(sc<float>(BORDERSIZE), sc<float>(pMonitor->m_scale)) * thickScale, data.specularHalo)),
+            std::max(shinyMotionHaloPx(motion, motionPhase, motionDepth()), motionDepth() * 8.f * flare));
         data.window      = m_window;
-        g_pHyprRenderer->addPassElement(makeUnique<CShinyPassElement>(data));
+        g_pHyprRenderer->addPassElement(ctx, makeUnique<CShinyPassElement>(data, ctx));
         return;
     }
 
@@ -332,7 +399,7 @@ void CShinyBorder::draw(PHLMONITOR pMonitor, float const& a) {
     fallback.customPos = customPos;
     fallback.window    = m_window;
     for (auto& el : shinyLinearFallbackElements(fallback, pMonitor->m_scale))
-        g_pHyprRenderer->addPassElement(std::move(el));
+        g_pHyprRenderer->addPassElement(ctx, std::move(el));
 }
 
 eDecorationType CShinyBorder::getDecorationType() {

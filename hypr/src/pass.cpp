@@ -162,7 +162,7 @@ static void hyprUnbindVao() {
 
 static void hyprClearScissor() {
     if (g_pHyprOpenGL)
-        g_pHyprOpenGL->scissor(nullptr);
+        g_pHyprOpenGL->disableScissor();
 }
 
 static void hyprRestoreBlend() {
@@ -200,10 +200,10 @@ static void hyprRestoreProgram() {
     });
 }
 
-CShinyPassElement::CShinyPassElement(const SData& data) : m_data(data), m_epoch(shinyPassEpoch()) {
+CShinyPassElement::CShinyPassElement(const SData& data, Render::CRenderContext& ctx) : m_data(data), m_epoch(shinyPassEpoch()) {
     Render::CRenderPass* owner = nullptr;
     if (g_pHyprRenderer)
-        owner = &g_pHyprRenderer->currentPass();
+        owner = &g_pHyprRenderer->currentPass(ctx);
     g_queuedShiny.push_back({this, owner});
 }
 
@@ -258,36 +258,36 @@ static std::vector<UP<IPassElement>> shinyFallbackIf(ShinyDrawResult result, con
     return {};
 }
 
-bool CShinyPassElement::needsLiveBlur() {
+bool CShinyPassElement::needsLiveBlur(Render::CRenderContext& ctx) {
     return false;
 }
 
-bool CShinyPassElement::needsPrecomputeBlur() {
+bool CShinyPassElement::needsPrecomputeBlur(Render::CRenderContext& ctx) {
     return false;
 }
 
-bool CShinyPassElement::disableSimplification() {
+bool CShinyPassElement::disableSimplification(Render::CRenderContext& ctx) {
     return true;
 }
 
-std::optional<CBox> CShinyPassElement::boundingBox() {
-    if (!g_pHyprRenderer->m_renderData.pMonitor)
+std::optional<CBox> CShinyPassElement::boundingBox(Render::CRenderContext& ctx) {
+    if (!ctx.m_data.pMonitor)
         return std::nullopt;
     CBox box = m_data.box.copy();
     if (m_data.haloExpandPx > 0)
         box.expand(m_data.haloExpandPx);
-    return box.scale(1.F / g_pHyprRenderer->m_renderData.pMonitor->m_scale).round();
+    return box.scale(1.F / ctx.m_data.pMonitor->m_scale).round();
 }
 
-CRegion CShinyPassElement::opaqueRegion() {
+CRegion CShinyPassElement::opaqueRegion(Render::CRenderContext& ctx) {
     return {};
 }
 
-std::vector<UP<IPassElement>> CShinyPassElement::draw() {
+std::vector<UP<IPassElement>> CShinyPassElement::draw(Render::CRenderContext& ctx) {
     if (shinyBeginPassDraw(m_epoch) != SHINY_DRAW_CONTINUE)
         return {};
 
-    auto&      rd = g_pHyprRenderer->m_renderData;
+    auto&      rd = ctx.m_data;
     const auto mon = rd.pMonitor;
     if (!mon || m_data.box.w <= 0 || m_data.box.h <= 0)
         return {};
@@ -299,7 +299,7 @@ std::vector<UP<IPassElement>> CShinyPassElement::draw() {
     if (m_data.haloExpandPx > 0)
         drawBox.expand(m_data.haloExpandPx);
 
-    const auto proj = g_pHyprRenderer->projectBoxToTarget(drawBox);
+    const auto proj = g_pHyprRenderer->projectBoxToTarget(ctx, drawBox);
 
     const auto inv = Math::wlTransformToHyprutils(Math::invertTransform(mon->m_transform));
 
@@ -383,18 +383,18 @@ std::vector<UP<IPassElement>> CShinyPassElement::draw() {
     if (rd.clipBox.width != 0 && rd.clipBox.height != 0) {
         CRegion clip{rd.clipBox.x, rd.clipBox.y, rd.clipBox.width, rd.clipBox.height};
         clip.intersect(rd.damage);
-        clip.forEachRect([](const auto& RECT) {
-            g_pHyprOpenGL->scissor(&RECT, g_pHyprRenderer->m_renderData.transformDamage);
+        clip.forEachRect([&ctx](const auto& RECT) {
+            g_pHyprOpenGL->scissor(ctx, &RECT, ctx.m_data.transformDamage);
             glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
         });
     } else {
-        dmg->forEachRect([](const auto& RECT) {
-            g_pHyprOpenGL->scissor(&RECT, g_pHyprRenderer->m_renderData.transformDamage);
+        dmg->forEachRect([&ctx](const auto& RECT) {
+            g_pHyprOpenGL->scissor(ctx, &RECT, ctx.m_data.transformDamage);
             glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
         });
     }
 
     glBindVertexArray(0);
-    g_pHyprOpenGL->scissor(nullptr);
+    g_pHyprOpenGL->disableScissor();
     return {};
 }

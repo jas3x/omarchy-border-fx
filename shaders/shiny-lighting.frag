@@ -7,6 +7,7 @@
 const float TAU = 6.28318530718;
 
 #include "coverage.frag"
+#include "march.frag"
 
 // Pulse off (hz <= 0) is identity. Pulse on: the existing 0.5+0.5*sin
 // scales stop alpha. Twin of shinyPulseAlphaMul in runtime.cpp.
@@ -104,6 +105,7 @@ vec4 shinyLightingColor(vec2 p, vec2 size, float opacity) {
     float glow = shinyHaloGlow(dOut, localT, cone, specularHalo);
 
     float cov = shinyCoverageCombine(ring, glow);
+    cov *= shinyMarchMask(p, size);
     if (cov < 0.002 && (baseColor.a <= 0.0 || wrapRing < 0.002))
         discard;
 

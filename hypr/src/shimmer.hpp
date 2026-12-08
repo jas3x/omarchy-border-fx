@@ -103,3 +103,37 @@ float shinyShimmerLobe(float lobe, float scale);
 // Ring thickness responds to the scale channel too, but muted (35%),
 // mirroring how pulse breathes spread harder than thickness.
 float shinyShimmerThickScale(float scale);
+
+// Motion is the slower layer above shimmer/pulse: orbit the heading,
+// breathe or heartbeat the thickness, or push a halo off the border.
+// Names are the same strings `qml/Shimmer.js` accepts; unknown = none.
+enum ShinyMotion {
+    SHINY_MOTION_NONE = 0,
+    SHINY_MOTION_ORBIT,
+    SHINY_MOTION_BREATHE,
+    SHINY_MOTION_HEARTBEAT,
+    SHINY_MOTION_EDGE,
+    SHINY_MOTION_MARCH,
+    SHINY_MOTION_FLARE,
+};
+
+ShinyMotion shinyMotionMode(const char* name);
+
+// Unwrapped phase in radians: seconds × hz × 2π.
+float shinyMotionPhase(double seconds, float hz);
+
+// Two decaying thumps per cycle: a strong one, then a weaker echo.
+float shinyHeartbeat(float phase);
+
+// Heading offset in radians. Only orbit moves the heading.
+float shinyMotionAngle(ShinyMotion mode, float phase);
+
+// Multiplier on ring thickness for breathe / heartbeat.
+float shinyMotionThickScale(ShinyMotion mode, float phase, float depth);
+
+// Extra draw/damage bleed beyond the border for the edge burst, in px.
+float shinyMotionHaloPx(ShinyMotion mode, float phase, float depth);
+
+// Multiplier on the lit-band half-width. Orbit wobbles it twice per turn;
+// breathe opens and closes it with the thickness swell.
+float shinyMotionLobeScale(ShinyMotion mode, float phase, float depth);

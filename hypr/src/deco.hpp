@@ -16,7 +16,7 @@ class CShinyBorder : public IHyprWindowDecoration {
 
     virtual SDecorationPositioningInfo getPositioningInfo() override;
     virtual void                       onPositioningReply(const SDecorationPositioningReply& reply) override;
-    virtual void                       draw(PHLMONITOR pMonitor, float const& a) override;
+    virtual void                       draw(Render::CRenderContext& ctx, PHLMONITOR pMonitor, float const& a, const Render::SWindowRenderPresentation& presentation) override;
     virtual eDecorationType            getDecorationType() override;
     virtual void                       updateWindow(PHLWINDOW pWindow) override;
     virtual void                       damageEntire() override;
@@ -26,6 +26,7 @@ class CShinyBorder : public IHyprWindowDecoration {
 
     void                               syncPulse();
     void                               syncExtents();
+    void                               triggerFocusFlare();
 
   private:
     PHLWINDOWREF        m_window;
@@ -39,12 +40,19 @@ class CShinyBorder : public IHyprWindowDecoration {
     // dt source for shimmer steps. Reset whenever the timer stops so a
     // long idle gap does not become one giant step on re-arm.
     std::optional<std::chrono::steady_clock::time_point> m_lastShimmerTick;
+    std::optional<std::chrono::steady_clock::time_point> m_flareStart;
 
     int                 borderSize() const;
     int                 effectiveBorderSize() const;
     CBox                assignedBoxGlobal();
     ShinyEffect         effectMode() const;
     ShinyShimmerParams  shimmerParams() const;
+    ShinyMotion         motionMode() const;
+    float               motionHz() const;
+    float               motionDepth() const;
+    bool                motionWanted() const;
+    float               focusFlareAmount() const;
+    int                 timerTickMs() const;
     bool                rippleOn() const;
     bool                pulseWanted() const;
     void                startPulse();

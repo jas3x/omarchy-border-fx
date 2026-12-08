@@ -116,6 +116,19 @@ float shinyHaloGlow(float dOut, float localT, float energy, float halo) {
 float shinyCoverageCombine(float ring, float glow) {
     return ring + (1.0 - ring) * glow * SHINY_HALO_MIX;
 }
+// March mask. A negative brightness is the flag (pulse is identity there)
+// and its magnitude is the march speed, so the shader ABI does not grow a
+// uniform. time is the march clock in seconds.
+float shinyMarchMask(vec2 p, vec2 size) {
+    if (brightness >= 0.0)
+        return 1.0;
+    float speed  = max(-brightness, 0.05);
+    vec2  q      = p / max(size * 0.5, vec2(1.0));
+    float ang    = atan(q.y, q.x) / TAU + 0.5;
+    float stripe = fract(ang * 14.0 - time * speed * 0.6);
+    float dash   = smoothstep(0.0, 0.08, stripe) * smoothstep(0.52, 0.44, stripe);
+    return mix(1.0, dash, 0.85);
+}
 
 // Pulse off (hz <= 0) is identity. Pulse on: the existing 0.5+0.5*sin
 // scales stop alpha. Twin of shinyPulseAlphaMul in runtime.cpp.
@@ -213,6 +226,7 @@ vec4 shinyLightingColor(vec2 p, vec2 size, float opacity) {
     float glow = shinyHaloGlow(dOut, localT, cone, specularHalo);
 
     float cov = shinyCoverageCombine(ring, glow);
+    cov *= shinyMarchMask(p, size);
     if (cov < 0.002 && (baseColor.a <= 0.0 || wrapRing < 0.002))
         discard;
 
@@ -317,6 +331,19 @@ float shinyHaloGlow(float dOut, float localT, float energy, float halo) {
 float shinyCoverageCombine(float ring, float glow) {
     return ring + (1.0 - ring) * glow * SHINY_HALO_MIX;
 }
+// March mask. A negative brightness is the flag (pulse is identity there)
+// and its magnitude is the march speed, so the shader ABI does not grow a
+// uniform. time is the march clock in seconds.
+float shinyMarchMask(vec2 p, vec2 size) {
+    if (brightness >= 0.0)
+        return 1.0;
+    float speed  = max(-brightness, 0.05);
+    vec2  q      = p / max(size * 0.5, vec2(1.0));
+    float ang    = atan(q.y, q.x) / TAU + 0.5;
+    float stripe = fract(ang * 14.0 - time * speed * 0.6);
+    float dash   = smoothstep(0.0, 0.08, stripe) * smoothstep(0.52, 0.44, stripe);
+    return mix(1.0, dash, 0.85);
+}
 
 float shinyPulseAlphaMul(float hz, float t) {
     if (hz <= 0.0)
@@ -406,6 +433,7 @@ vec4 rippleLightingColor(vec2 p, vec2 size, float opacity) {
     float glow = shinyHaloGlow(dOut, localT, energy, specularHalo);
 
     float cov = shinyCoverageCombine(ring, glow);
+    cov *= shinyMarchMask(p, size);
     if (cov < 0.002 && (baseColor.a <= 0.0 || wrapRing < 0.002))
         discard;
 

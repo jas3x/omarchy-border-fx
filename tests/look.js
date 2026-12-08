@@ -113,6 +113,9 @@ function checkDefaults() {
   check(d.shimmerScaleMax === 1.4, "default shimmerScaleMax")
   check(d.lobe === 0.16, "default lobe")
   check(d.pulse === false, "default pulse off")
+  check(d.motion === "none", "default motion none")
+  check(d.motionHz === 0.25, "default motionHz")
+  check(d.motionDepth === 0.5, "default motionDepth")
   check(d.mirror === true, "default mirror on")
   check(Look.merge({}).mirror === true, "empty {} look keeps mirror on")
   check(d.gradient.length === 2, "default 2-stop ramp")
@@ -149,6 +152,11 @@ function checkMerge() {
   check(pulseOn.pulse === true, "override pulse true")
   check(pulseOn.pulseHz === 1.25, "override pulseHz")
   check(pulseOn.shimmer === false, "pulse recipe can freeze shimmer")
+
+  const motionOn = Look.merge({ motion: "orbit", motionHz: 0.5, motionDepth: 0.8 })
+  check(motionOn.motion === "orbit", "override motion")
+  check(motionOn.motionHz === 0.5, "override motionHz")
+  check(motionOn.motionDepth === 0.8, "override motionDepth")
 
   const mirrorOn = Look.merge({ mirror: true })
   check(mirrorOn.mirror === true, "override mirror true")

@@ -558,6 +558,9 @@ Item {
       shimmerScaleMax: root.look.shimmerScaleMax
       pulse: root.look.pulse
       pulseHz: root.look.pulseHz
+      motion: root.look.motion
+      motionHz: root.look.motionHz
+      motionDepth: root.look.motionDepth
       effect: root.look.effect
       rippleFreq: root.look.rippleFreq
       rippleSpeed: root.look.rippleSpeed

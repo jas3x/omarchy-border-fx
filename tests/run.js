@@ -169,6 +169,25 @@ function checkShimmer() {
   check(Shimmer.thickScale(1) === 1, "thick identity")
   check(Shimmer.thickScale(2) < 2 && Shimmer.thickScale(2) > 1, "thick muted")
   check(Shimmer.thickScale(0) > 0, "thick floor")
+
+  check(Shimmer.motionMode("orbit") === "orbit", "motion orbit")
+  check(Shimmer.motionMode("march") === "march", "motion march")
+  check(Shimmer.motionMode("flare") === "flare", "motion flare")
+  check(Shimmer.motionMode("junk") === "none", "motion junk falls back")
+  check(Shimmer.motionAnimates("orbit") === true, "orbit animates")
+  check(Shimmer.motionAnimates("flare") === false, "flare is event-driven")
+  check(approx(Shimmer.motionPhase(0.5, 1), Math.PI, 1e-6), "motion phase")
+  check(approx(Shimmer.motionAngle("orbit", Math.PI / 2), Math.PI / 2, 1e-6), "orbit angle")
+  check(Shimmer.motionAngle("breathe", Math.PI / 2) === 0, "non-orbit angle is zero")
+  check(approx(Shimmer.motionThickScale("breathe", Math.PI / 2, 0.5), 1.175, 1e-6), "breathe thickness")
+  check(Shimmer.motionThickScale("none", Math.PI / 2, 1) === 1, "no motion thickness")
+  check(Shimmer.heartbeat(Math.PI / 2) > 0, "heartbeat peak")
+  check(approx(Shimmer.motionHaloPx("edge", Math.PI / 2, 1), 10, 1e-6), "edge halo peak")
+  check(Shimmer.motionHaloPx("edge", -Math.PI / 2, 1) === 0, "edge halo trough")
+  check(Shimmer.motionHaloPx("orbit", Math.PI / 2, 1) === 0, "orbit has no halo")
+  check(approx(Shimmer.motionLobeScale("orbit", Math.PI / 4, 0.5), 1.1, 1e-6), "orbit lobe wobble")
+  check(approx(Shimmer.motionLobeScale("breathe", Math.PI / 2, 0.5), 1.125, 1e-6), "breathe lobe swell")
+  check(Shimmer.motionLobeScale("none", Math.PI, 1) === 1, "no motion lobe")
 }
 
 function rgba(r, g, b, a) {
@@ -732,7 +751,7 @@ function checkWrapSource() {
   check(qml.indexOf("Coverage.bleedPx") !== -1, "chrome bleed margin uses shipped Coverage.bleedPx")
   check(qml.indexOf("anchors.margins: -root._haloBleed") !== -1,
         "ShaderEffect grows by the halo bleed without changing borderSize")
-  check(qml.indexOf("property real specularHalo: root.specularHalo ? 1 : 0") !== -1,
+  check(qml.indexOf("property real specularHalo: (root.specularHalo || root._edgeOn) ? 1 : 0") !== -1,
         "ShaderEffect uploads specularHalo")
   check(qml.indexOf("property real haloBleedPx: root._haloBleed * root.dpr") !== -1,
         "ShaderEffect uploads haloBleedPx")
