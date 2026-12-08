@@ -19,7 +19,9 @@ uses [Semantic Versioning](https://semver.org).
   and `motionDepth`. Motion works on windows and shell chrome, except
   `flare`, which is window focus only.
 - Preset color themes, including Matrix, plus the custom hue/saturation
-  color wheel.
+  color wheel. Presets lock the color controls until Custom is selected.
+- Per-effect motion rate/depth presets with a reset to each effect's
+  defaults.
 
 ### Fixed
 

@@ -36,6 +36,7 @@ BarWidget {
   property string expandedKey: ""
   property var colorEdit: null
   property string colorTheme: "custom"
+  readonly property bool colorThemeLocked: root.colorTheme !== "custom"
 
   readonly property var motionEffects: [
     { mode: "orbit", label: "ORBIT", desc: "The highlight sweeps around the ring while its lit band gently widens and narrows." },
@@ -45,6 +46,15 @@ BarWidget {
     { mode: "march", label: "MARCH", desc: "A dashed pattern crawls around the perimeter." },
     { mode: "flare", label: "FOCUS FLARE", desc: "Windows only: a sharp flare when a window gains focus, then a quick decay." }
   ]
+
+  readonly property var motionDefaults: ({
+    orbit: { hz: 0.25, depth: 0.5 },
+    breathe: { hz: 0.15, depth: 0.45 },
+    heartbeat: { hz: 0.6, depth: 0.6 },
+    edge: { hz: 0.2, depth: 0.5 },
+    march: { hz: 0.8, depth: 0.7 },
+    flare: { hz: 0.8, depth: 0.7 }
+  })
 
   readonly property var colorTargets: [
     { key: "colA", label: "HIGHLIGHT" },
@@ -140,10 +150,18 @@ BarWidget {
     restoreProc.running = true
   }
 
+  function isColorKey(key) {
+    return ["gradient", "gradientCw", "gradientPositions", "gradientPositionsCw", "colA", "colB", "baseColor"].indexOf(key) !== -1
+  }
+
   function commit(key, value) {
-    root.preview(key, value)
     var changes = {}
     changes[key] = value
+    if (root.isColorKey(key)) {
+      changes.colorTheme = "custom"
+      root.colorTheme = "custom"
+    }
+    root.previewMany(changes)
     root.queueEntry(root.buildEntry(changes, []))
   }
 
@@ -153,12 +171,92 @@ BarWidget {
   }
 
   function resetKeys(keys) {
-    for (var i = 0; i < keys.length; i++) root.clearDraft(keys[i])
-    root.queueEntry(root.buildEntry({}, keys))
+    var changes = {}
+    for (var i = 0; i < keys.length; i++) {
+      root.clearDraft(keys[i])
+      if (root.isColorKey(keys[i])) {
+        changes.colorTheme = "custom"
+        root.colorTheme = "custom"
+      }
+    }
+    root.queueEntry(root.buildEntry(changes, keys))
+  }
+
+  function motionDefault(mode) {
+    return root.motionDefaults[mode] || ({ hz: 0.25, depth: 0.5 })
+  }
+
+  // Per-effect values live as an unknown `motionPresets` key on the same
+  // plugins[] entry. The look resolver ignores it; the widget owns it.
+  function motionPresets() {
+    var src = root.entry && root.entry.motionPresets
+    var out = {}
+    if (src && typeof src === "object") {
+      for (var k in src) {
+        var def = root.motionDefault(k)
+        var hz = Number(src[k].hz)
+        var depth = Number(src[k].depth)
+        out[k] = {
+          hz: isFinite(hz) ? hz : def.hz,
+          depth: isFinite(depth) ? depth : def.depth
+        }
+      }
+    }
+    return out
+  }
+
+  function motionPreset(mode) {
+    var saved = root.motionPresets()[mode]
+    return saved ? saved : root.motionDefault(mode)
+  }
+
+  function motionValue(mode, key) {
+    if (String(root.current("motion")) === mode && Object.prototype.hasOwnProperty.call(root.draft, key))
+      return root.draft[key]
+    var p = root.motionPreset(mode)
+    return key === "motionHz" ? p.hz : p.depth
+  }
+
+  function previewMany(changes) {
+    for (var k in changes) root.preview(k, changes[k])
   }
 
   function activateMotion(mode) {
-    root.commit("motion", root.current("motion") === mode ? "none" : mode)
+    if (root.current("motion") === mode) {
+      root.commit("motion", "none")
+      return
+    }
+    var p = root.motionPreset(mode)
+    var changes = { motion: mode, motionHz: p.hz, motionDepth: p.depth }
+    root.previewMany(changes)
+    root.queueEntry(root.buildEntry(changes, []))
+  }
+
+  function commitMotionValue(mode, key, value) {
+    var presets = root.motionPresets()
+    var p = root.motionPreset(mode)
+    presets[mode] = {
+      hz: key === "motionHz" ? value : p.hz,
+      depth: key === "motionDepth" ? value : p.depth
+    }
+    var changes = { motionPresets: presets }
+    if (String(root.current("motion")) === mode)
+      changes[key] = value
+    root.previewMany(changes)
+    root.queueEntry(root.buildEntry(changes, []))
+  }
+
+  function resetMotion(mode) {
+    var def = root.motionDefault(mode)
+    var presets = root.motionPresets()
+    presets[mode] = { hz: def.hz, depth: def.depth }
+    var changes = { motionPresets: presets }
+    if (String(root.current("motion")) === mode) {
+      changes.motionHz = def.hz
+      changes.motionDepth = def.depth
+    }
+    root.previewMany(changes)
+    root.queueEntry(root.buildEntry(changes, []))
   }
 
   function toggleExpanded(key) {
@@ -185,12 +283,25 @@ BarWidget {
 
   function applyColorTheme(id) {
     root.colorTheme = id
+    root.colorEdit = null
     var theme = ColorThemes.byId(id)
-    if (!theme || !theme.look) return
     var colorKeys = ["gradient", "gradientCw", "gradientPositions", "gradientPositionsCw", "colA", "colB", "baseColor"]
-    root.queueEntry(root.buildEntry(theme.look, colorKeys))
-    if (root.gradientColors.length > 0) root.editGradientColor(0)
+    if (!theme || !theme.look) {
+      root.queueEntry(root.buildEntry({ colorTheme: id }, []))
+      return
+    }
+    var changes = { colorTheme: id }
+    for (var k in theme.look) changes[k] = theme.look[k]
+    root.queueEntry(root.buildEntry(changes, colorKeys))
   }
+
+  function syncColorTheme() {
+    var saved = root.entry && root.entry.colorTheme ? String(root.entry.colorTheme) : "custom"
+    if (saved !== root.colorTheme) root.colorTheme = saved
+  }
+
+  onEntryChanged: root.syncColorTheme()
+  Component.onCompleted: root.syncColorTheme()
 
   function markCustomColor() {
     root.colorTheme = "custom"
@@ -430,8 +541,16 @@ BarWidget {
                 font.pixelSize: Style.font.caption
               }
 
-              SliderSetting { settingKey: "motionHz"; label: "RATE" }
-              SliderSetting { settingKey: "motionDepth"; label: "DEPTH" }
+              MotionSlider { effectMode: motionRow.modelData.mode; settingKey: "motionHz"; label: "RATE" }
+              MotionSlider { effectMode: motionRow.modelData.mode; settingKey: "motionDepth"; label: "DEPTH" }
+
+              Button {
+                width: parent.width
+                text: "RESET TO DEFAULT"
+                foreground: root.settingsInk
+                bordered: true
+                onClicked: root.resetMotion(motionRow.modelData.mode)
+              }
             }
           }
         }
@@ -501,9 +620,23 @@ BarWidget {
           onChanged: function(value) { root.applyColorTheme(value) }
         }
 
+        Text {
+          width: parent.width
+          visible: root.colorThemeLocked
+          textFormat: Text.PlainText
+          text: "Theme colors are locked. Choose CUSTOM to edit them."
+          color: root.settingsInk
+          opacity: 0.55
+          wrapMode: Text.WordWrap
+          font.family: root.settingsFont
+          font.pixelSize: Style.font.caption
+        }
+
         Flow {
           width: parent.width
           spacing: Style.space(5)
+          enabled: !root.colorThemeLocked
+          opacity: root.colorThemeLocked ? 0.55 : 1
 
           Repeater {
             model: root.gradientColors
@@ -533,7 +666,7 @@ BarWidget {
             text: "+"
             foreground: root.settingsInk
             bordered: true
-            enabled: root.gradientColors.length < root.maxColors
+            enabled: !root.colorThemeLocked && root.gradientColors.length < root.maxColors
             opacity: enabled ? 1 : 0.4
             onClicked: root.addGradientColor()
           }
@@ -558,7 +691,7 @@ BarWidget {
             text: "REMOVE SELECTED COLOR"
             foreground: root.settingsInk
             bordered: true
-            enabled: root.colorEdit && root.colorEdit.kind === "gradient" && root.gradientColors.length > 1
+            enabled: !root.colorThemeLocked && root.colorEdit && root.colorEdit.kind === "gradient" && root.gradientColors.length > 1
             opacity: enabled ? 1 : 0.4
             onClicked: if (root.colorEdit) root.removeGradientColor(root.colorEdit.index)
           }
@@ -606,6 +739,7 @@ BarWidget {
             required property var modelData
             width: settingsColumn.width
             height: Math.max(targetLabel.implicitHeight, targetSwatch.height)
+            opacity: root.colorThemeLocked ? 0.55 : 1
 
             Text {
               id: targetLabel
@@ -634,6 +768,7 @@ BarWidget {
 
               MouseArea {
                 anchors.fill: parent
+                enabled: !root.colorThemeLocked
                 cursorShape: Qt.PointingHandCursor
                 onClicked: root.editKeyColor(modelData.key)
               }
@@ -644,7 +779,7 @@ BarWidget {
         ColorEditor {
           width: parent.width
           bar: root.bar
-          visible: root.colorEdit !== null
+          visible: root.colorEdit !== null && !root.colorThemeLocked
           colorValue: root.editingColorValue
           onEdited: function(value) { root.applyEditedColor(value) }
         }
@@ -822,6 +957,63 @@ BarWidget {
       onMoved: function(value) { root.preview(row.settingKey, value) }
       onReleased: function(value) { root.commit(row.settingKey, value) }
       onRightClicked: root.reset(row.settingKey)
+    }
+  }
+
+  component MotionSlider: Column {
+    id: row
+    property string effectMode: ""
+    property string settingKey: ""
+    property string label: ""
+    readonly property var range: Look.FLOAT_RANGE[row.settingKey] || ({ min: 0, max: 1 })
+
+    width: parent ? parent.width : 0
+    spacing: Style.space(4)
+
+    Item {
+      width: parent.width
+      height: Math.max(motionLabel.implicitHeight, motionValueText.implicitHeight)
+
+      Text {
+        id: motionLabel
+        anchors.verticalCenter: parent.verticalCenter
+        textFormat: Text.PlainText
+        text: row.label
+        color: root.settingsInk
+        opacity: 0.7
+        font.family: root.settingsFont
+        font.pixelSize: Style.font.caption
+        font.bold: true
+      }
+
+      Text {
+        id: motionValueText
+        anchors.right: parent.right
+        anchors.verticalCenter: parent.verticalCenter
+        textFormat: Text.PlainText
+        text: root.formatValue(row.settingKey, motionSlider.dragging
+          ? motionSlider.liveValue : root.motionValue(row.effectMode, row.settingKey))
+        color: root.settingsInk
+        opacity: 0.75
+        font.family: root.settingsFont
+        font.pixelSize: Style.font.caption
+      }
+    }
+
+    FxSlider {
+      id: motionSlider
+      width: parent.width
+      bar: root.bar
+      minimum: row.range.min
+      maximum: row.range.max
+      step: Math.max(0.001, (row.range.max - row.range.min) / 100)
+      value: root.motionValue(row.effectMode, row.settingKey)
+      onMoved: function(value) {
+        if (String(root.current("motion")) === row.effectMode)
+          root.preview(row.settingKey, value)
+      }
+      onReleased: function(value) { root.commitMotionValue(row.effectMode, row.settingKey, value) }
+      onRightClicked: root.resetMotion(row.effectMode)
     }
   }
 
