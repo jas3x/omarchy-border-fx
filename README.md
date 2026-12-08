@@ -106,7 +106,7 @@ entry whose `id` is `wmfeht.border-fx`. There is no `config:` or
 }
 ```
 
-Or click the **FX** widget in the bar: it opens sliders for every numeric look key, mutually exclusive motion toggles with per-effect accordions, a shiny/ripple switch, and color swatches with a hue/saturation color wheel for up to five gradient stops. The widget writes the same `plugins[]` entry through the control plane, so `shell.json` stays the source of truth. Right-click a slider to reset it.
+Or click the **FX** widget in the bar: it opens sliders for every numeric look key, mutually exclusive motion toggles with per-effect accordions, a shiny/ripple switch, and color swatches with a hue/saturation color wheel for up to five gradient stops, preset color themes including Matrix, or a custom ramp. The widget writes the same `plugins[]` entry through the control plane, so `shell.json` stays the source of truth. Right-click a slider to reset it.
 
 You can also edit `shell.json` directly and save:
 
@@ -141,10 +141,12 @@ An empty or omitted `effect` means `"shiny"`.
 - `"breathe"`: the ring thickness swells and settles.
 - `"heartbeat"`: a double-thump thickness pulse.
 - `"edge"`: a halo pushes outward past the border.
+- `"march"`: a dashed pattern crawls around the perimeter.
+- `"flare"`: a sharp flare when a window gains focus (windows only).
 
 `motionHz` sets cycles per second, and `motionDepth` sets strength from 0 to 1.
-The FX settings widget exposes all three: click MOTION to cycle the mode,
-then use the rate and depth sliders.
+The FX settings widget gives each mode its own toggle and dropdown with rate
+and depth sliders.
 
 ## Recipes
 

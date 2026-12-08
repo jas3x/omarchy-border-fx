@@ -7,6 +7,7 @@
 const float TAU = 6.28318530718;
 
 #include "coverage.frag"
+#include "march.frag"
 
 float shinyPulseAlphaMul(float hz, float t) {
     if (hz <= 0.0)
@@ -96,6 +97,7 @@ vec4 rippleLightingColor(vec2 p, vec2 size, float opacity) {
     float glow = shinyHaloGlow(dOut, localT, energy, specularHalo);
 
     float cov = shinyCoverageCombine(ring, glow);
+    cov *= shinyMarchMask(p, size);
     if (cov < 0.002 && (baseColor.a <= 0.0 || wrapRing < 0.002))
         discard;
 

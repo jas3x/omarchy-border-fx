@@ -143,6 +143,10 @@ ShinyMotion shinyMotionMode(const char* name) {
         return SHINY_MOTION_HEARTBEAT;
     if (s == "edge")
         return SHINY_MOTION_EDGE;
+    if (s == "march")
+        return SHINY_MOTION_MARCH;
+    if (s == "flare")
+        return SHINY_MOTION_FLARE;
     return SHINY_MOTION_NONE;
 }
 
@@ -171,10 +175,10 @@ float shinyMotionThickScale(ShinyMotion mode, float phase, float depth) {
 }
 
 float shinyMotionHaloPx(ShinyMotion mode, float phase, float depth) {
-    if (mode != SHINY_MOTION_EDGE)
-        return 0.f;
     const float d = std::clamp(depth, 0.f, 1.f);
-    return d * 10.f * (0.5f + 0.5f * std::sin(phase));
+    if (mode == SHINY_MOTION_EDGE)
+        return d * 10.f * (0.5f + 0.5f * std::sin(phase));
+    return 0.f;
 }
 
 float shinyMotionLobeScale(ShinyMotion mode, float phase, float depth) {

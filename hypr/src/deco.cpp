@@ -71,8 +71,30 @@ float CShinyBorder::motionDepth() const {
     return g_cfg.motionDepth ? sc<float>(g_cfg.motionDepth->value()) : 0.f;
 }
 
+float CShinyBorder::focusFlareAmount() const {
+    if (!m_flareStart)
+        return 0.f;
+    const float t = std::chrono::duration<float>(std::chrono::steady_clock::now() - *m_flareStart).count() / 0.6f;
+    if (t >= 1.f)
+        return 0.f;
+    const float k = 1.f - std::max(t, 0.f);
+    return k * k;
+}
+
+void CShinyBorder::triggerFocusFlare() {
+    if (!g_cfg.enabled->value() || motionMode() != SHINY_MOTION_FLARE)
+        return;
+    m_flareStart = std::chrono::steady_clock::now();
+    startPulse();
+    damageEntire();
+}
+
 bool CShinyBorder::motionWanted() const {
-    if (!g_cfg.enabled->value() || motionMode() == SHINY_MOTION_NONE || motionHz() <= 0.f)
+    if (!g_cfg.enabled->value() || motionMode() == SHINY_MOTION_NONE)
+        return false;
+    if (motionMode() == SHINY_MOTION_FLARE)
+        return focusFlareAmount() > 0.f;
+    if (motionHz() <= 0.f)
         return false;
     if (!g_cfg.activeOnly->value())
         return true;
@@ -87,6 +109,10 @@ int CShinyBorder::timerTickMs() const {
     if (motionWanted()) {
         const int motionTick = shinyPulseTickMs(motionHz());
         tick = (mode == SHINY_EFFECT_NONE && !ripple) ? motionTick : std::min(tick, motionTick);
+        if (motionMode() == SHINY_MOTION_MARCH)
+            tick = std::min(tick, 33);
+        if (motionMode() == SHINY_MOTION_FLARE && focusFlareAmount() > 0.f)
+            tick = std::min(tick, 16);
     }
     return tick;
 }
@@ -320,15 +346,18 @@ void CShinyBorder::draw(Render::CRenderContext& ctx, PHLMONITOR pMonitor, float 
         thickScale = shinyShimmerThickScale(m_shimmer.scale.value);
     }
     drawAngle  = shinyWrapAngle(drawAngle + shinyMotionAngle(motion, motionPhase));
-    thickScale *= shinyMotionThickScale(motion, motionPhase, motionDepth());
-    lobe       *= shinyMotionLobeScale(motion, motionPhase, motionDepth());
+    const float flare = motion == SHINY_MOTION_FLARE ? focusFlareAmount() : 0.f;
+    thickScale *= shinyMotionThickScale(motion, motionPhase, motionDepth()) * (1.f + motionDepth() * 0.8f * flare);
+    lobe       *= shinyMotionLobeScale(motion, motionPhase, motionDepth()) * (1.f + motionDepth() * 0.3f * flare);
     // Shimmer is exclusive with pulse: zero uniforms take the shader's
     // nominal branch, and the shimmer channels modulate angle/lobe here.
     // Ripple keeps compositor time even when pulse is off (crest is f(time)).
     const bool ripple = rippleOn();
-    const auto pulseU = shinyPulseUniforms(mode == SHINY_EFFECT_PULSE, seconds, sc<float>(g_cfg.pulseHz->value()));
-    const float shaderTime =
-        shinyShaderTime(mode == SHINY_EFFECT_PULSE, ripple, seconds, sc<float>(g_cfg.pulseHz->value()));
+    const bool march  = motion == SHINY_MOTION_MARCH;
+    const auto pulseU = shinyPulseUniforms(!march && mode == SHINY_EFFECT_PULSE, seconds, sc<float>(g_cfg.pulseHz->value()));
+    const float shaderTime = march
+        ? static_cast<float>(seconds)
+        : shinyShaderTime(mode == SHINY_EFFECT_PULSE, ripple, seconds, sc<float>(g_cfg.pulseHz->value()));
 
     if (ensureShinyShader()) {
         CShinyPassElement::SData data;
@@ -336,7 +365,7 @@ void CShinyBorder::draw(Render::CRenderContext& ctx, PHLMONITOR pMonitor, float 
         data.box         = outerBox;
         data.angle       = drawAngle;
         data.time        = shaderTime;
-        data.pulseHz     = pulseU.pulseHz;
+        data.pulseHz     = march ? -1.f : pulseU.pulseHz;
         data.lobe        = lobe;
         data.thickScale  = thickScale;
         data.mirror      = g_cfg.mirror->value();
@@ -352,7 +381,7 @@ void CShinyBorder::draw(Render::CRenderContext& ctx, PHLMONITOR pMonitor, float 
         data.specularHalo  = (g_cfg.specularHalo && g_cfg.specularHalo->value()) || motion == SHINY_MOTION_EDGE ? 1.f : 0.f;
         data.haloExpandPx  = std::max(
             sc<float>(shinyHaloExpandPx(shinyShaderThick(sc<float>(BORDERSIZE), sc<float>(pMonitor->m_scale)) * thickScale, data.specularHalo)),
-            shinyMotionHaloPx(motion, motionPhase, motionDepth()));
+            std::max(shinyMotionHaloPx(motion, motionPhase, motionDepth()), motionDepth() * 8.f * flare));
         data.window      = m_window;
         g_pHyprRenderer->addPassElement(ctx, makeUnique<CShinyPassElement>(data, ctx));
         return;

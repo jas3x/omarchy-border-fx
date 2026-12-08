@@ -26,6 +26,7 @@ class CShinyBorder : public IHyprWindowDecoration {
 
     void                               syncPulse();
     void                               syncExtents();
+    void                               triggerFocusFlare();
 
   private:
     PHLWINDOWREF        m_window;
@@ -39,6 +40,7 @@ class CShinyBorder : public IHyprWindowDecoration {
     // dt source for shimmer steps. Reset whenever the timer stops so a
     // long idle gap does not become one giant step on re-arm.
     std::optional<std::chrono::steady_clock::time_point> m_lastShimmerTick;
+    std::optional<std::chrono::steady_clock::time_point> m_flareStart;
 
     int                 borderSize() const;
     int                 effectiveBorderSize() const;
@@ -49,6 +51,7 @@ class CShinyBorder : public IHyprWindowDecoration {
     float               motionHz() const;
     float               motionDepth() const;
     bool                motionWanted() const;
+    float               focusFlareAmount() const;
     int                 timerTickMs() const;
     bool                rippleOn() const;
     bool                pulseWanted() const;

@@ -5,6 +5,7 @@ import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
 import "qml/Look.js" as Look
+import "qml/ColorThemes.js" as ColorThemes
 
 // Settings face for Border FX. The service owns the look in the
 // wmfeht.border-fx plugins[] entry; this widget only edits it through the
@@ -34,12 +35,15 @@ BarWidget {
   property string queuedJson: ""
   property string expandedKey: ""
   property var colorEdit: null
+  property string colorTheme: "custom"
 
   readonly property var motionEffects: [
     { mode: "orbit", label: "ORBIT", desc: "The highlight sweeps around the ring while its lit band gently widens and narrows." },
     { mode: "breathe", label: "BREATHE", desc: "A slow swell of ring thickness and lit-band width, then a slow settle." },
     { mode: "heartbeat", label: "HEARTBEAT", desc: "A sharp double thump in thickness, followed by a rest." },
-    { mode: "edge", label: "EDGE", desc: "Experimental: a halo pushes outward past the border instead of staying on it." }
+    { mode: "edge", label: "EDGE", desc: "Experimental: a halo pushes outward past the border instead of staying on it." },
+    { mode: "march", label: "MARCH", desc: "A dashed pattern crawls around the perimeter." },
+    { mode: "flare", label: "FOCUS FLARE", desc: "Windows only: a sharp flare when a window gains focus, then a quick decay." }
   ]
 
   readonly property var colorTargets: [
@@ -179,9 +183,23 @@ BarWidget {
     root.colorEdit = { kind: "key", key: key }
   }
 
+  function applyColorTheme(id) {
+    root.colorTheme = id
+    var theme = ColorThemes.byId(id)
+    if (!theme || !theme.look) return
+    var colorKeys = ["gradient", "gradientCw", "gradientPositions", "gradientPositionsCw", "colA", "colB", "baseColor"]
+    root.queueEntry(root.buildEntry(theme.look, colorKeys))
+    if (root.gradientColors.length > 0) root.editGradientColor(0)
+  }
+
+  function markCustomColor() {
+    root.colorTheme = "custom"
+  }
+
   function applyEditedColor(value) {
     var edit = root.colorEdit
     if (!edit || !value) return
+    root.markCustomColor()
     if (edit.kind === "gradient") {
       var arr = root.gradientColors.slice()
       if (edit.index < 0 || edit.index >= arr.length) return
@@ -194,6 +212,7 @@ BarWidget {
 
   function addGradientColor() {
     if (root.gradientColors.length >= root.maxColors) return
+    root.markCustomColor()
     var arr = root.gradientColors.slice()
     arr.push(arr.length ? arr[arr.length - 1] : "rgba(ffffffff)")
     root.commit("gradient", arr)
@@ -203,6 +222,7 @@ BarWidget {
   function removeGradientColor(index) {
     var arr = root.gradientColors.slice()
     if (arr.length <= 1) return
+    root.markCustomColor()
     arr.splice(index, 1)
     root.colorEdit = null
     root.commit("gradient", arr)
@@ -471,6 +491,16 @@ BarWidget {
 
         SectionLabel { text: "COLORS" }
 
+        Dropdown {
+          width: parent.width
+          label: "COLOR THEME"
+          options: ColorThemes.options()
+          value: root.colorTheme
+          foreground: root.settingsInk
+          fontFamily: root.settingsFont
+          onChanged: function(value) { root.applyColorTheme(value) }
+        }
+
         Flow {
           width: parent.width
           spacing: Style.space(5)
@@ -540,6 +570,7 @@ BarWidget {
             bordered: true
             onClicked: {
               root.colorEdit = null
+              root.colorTheme = "custom"
               root.resetKeys(["gradient", "gradientCw", "gradientPositions", "gradientPositionsCw", "colA", "colB", "baseColor"])
             }
           }

@@ -81,7 +81,8 @@ Item {
   readonly property bool _pulseOn: _effectMode === "pulse"
   readonly property bool _rippleOn: effect === "ripple"
   readonly property real _baseAngle: Shimmer.pinnedHeading(pinDeg, angleOffset)
-  readonly property bool _motionOn: Shimmer.motionMode(motion) !== "none" && motionHz > 0
+  readonly property bool _motionOn: Shimmer.motionAnimates(motion) && motionHz > 0
+  readonly property bool _marchOn: Shimmer.motionMode(motion) === "march"
   readonly property real _motionPhase: Shimmer.motionPhase(_motionTime, motionHz)
   readonly property real _motionAngle: Shimmer.motionAngle(motion, _motionPhase)
   readonly property real _motionThick: Shimmer.motionThickScale(motion, _motionPhase, motionDepth)
@@ -92,6 +93,7 @@ Item {
       _shimmerOn ? Shimmer.tickMs(shimmerHz) : 1000,
       _pulseOn ? Shimmer.tickMs(pulseHz) : 1000,
       _rippleOn ? 16 : 1000,
+      _marchOn ? 33 : 1000,
       _motionOn ? Shimmer.tickMs(motionHz) : 1000)
   readonly property real _drawnAngle: Shimmer.wrapAngle((_shimmerOn
       ? Shimmer.wrapAngle(_baseAngle + _shimmerAngle)
@@ -231,8 +233,8 @@ Item {
     property real radiusOuter: Math.max(root.radius, 0) * root.dpr
     property real roundingPower: root.roundingPower
     property real thick: root.borderSize * root.dpr * root._thickScale
-    property real time: (root._pulseOn || root._rippleOn) ? root._clockTime : 0
-    property real brightness: root._pulseOn ? root.pulseHz : 0
+    property real time: (root._pulseOn || root._rippleOn || root._marchOn) ? root._clockTime : 0
+    property real brightness: root._marchOn ? -1 : (root._pulseOn ? root.pulseHz : 0)
     property real rippleFreq: root.rippleFreq
     property real rippleSpeed: root.rippleSpeed
     property real rippleGain: root.rippleGain
@@ -274,7 +276,7 @@ Item {
     interval: root._tickMs
     repeat: true
     triggeredOnStart: true
-    running: root.visible && (root._shimmerOn || root._pulseOn || root._rippleOn || root._motionOn)
+    running: root.visible && (root._shimmerOn || root._pulseOn || root._rippleOn || root._motionOn || root._marchOn)
              && ring.status !== ShaderEffect.Error
     onRunningChanged: {
       if (!running) {
@@ -287,7 +289,9 @@ Item {
     onTriggered: {
       if (root._motionOn)
         root._motionTime = Date.now() / 1000
-      if (root._rippleOn)
+      if (root._marchOn)
+        root._clockTime = Date.now() / 1000
+      else if (root._rippleOn)
         root.stepClock()
       else if (root._pulseOn)
         root.stepPulse()

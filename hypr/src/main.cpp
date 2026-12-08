@@ -216,7 +216,9 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     g_cfg.generalBorderSize.emplace(kGeneralBorderSizeKey);
 
     g_onWindowOpen = Event::bus()->m_events.window.open.listen([](PHLWINDOW w) { attach(w); });
-    g_onFocus      = Event::bus()->m_events.window.active.listen([](PHLWINDOW, Desktop::eFocusReason) {
+    g_onFocus      = Event::bus()->m_events.window.active.listen([](PHLWINDOW active, Desktop::eFocusReason) {
+        if (auto* d = shinyOn(active))
+            d->triggerFocusFlare();
         for (auto& w : Desktop::windowState()->windows()) {
             if (auto* d = shinyOn(w)) {
                 d->syncExtents();

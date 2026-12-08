@@ -113,6 +113,8 @@ enum ShinyMotion {
     SHINY_MOTION_BREATHE,
     SHINY_MOTION_HEARTBEAT,
     SHINY_MOTION_EDGE,
+    SHINY_MOTION_MARCH,
+    SHINY_MOTION_FLARE,
 };
 
 ShinyMotion shinyMotionMode(const char* name);

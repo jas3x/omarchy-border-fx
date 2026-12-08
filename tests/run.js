@@ -171,7 +171,11 @@ function checkShimmer() {
   check(Shimmer.thickScale(0) > 0, "thick floor")
 
   check(Shimmer.motionMode("orbit") === "orbit", "motion orbit")
+  check(Shimmer.motionMode("march") === "march", "motion march")
+  check(Shimmer.motionMode("flare") === "flare", "motion flare")
   check(Shimmer.motionMode("junk") === "none", "motion junk falls back")
+  check(Shimmer.motionAnimates("orbit") === true, "orbit animates")
+  check(Shimmer.motionAnimates("flare") === false, "flare is event-driven")
   check(approx(Shimmer.motionPhase(0.5, 1), Math.PI, 1e-6), "motion phase")
   check(approx(Shimmer.motionAngle("orbit", Math.PI / 2), Math.PI / 2, 1e-6), "orbit angle")
   check(Shimmer.motionAngle("breathe", Math.PI / 2) === 0, "non-orbit angle is zero")

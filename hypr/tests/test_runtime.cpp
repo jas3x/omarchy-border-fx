@@ -826,6 +826,8 @@ static void checkMotion() {
     CHECK(shinyMotionMode("breathe") == SHINY_MOTION_BREATHE);
     CHECK(shinyMotionMode("heartbeat") == SHINY_MOTION_HEARTBEAT);
     CHECK(shinyMotionMode("edge") == SHINY_MOTION_EDGE);
+    CHECK(shinyMotionMode("march") == SHINY_MOTION_MARCH);
+    CHECK(shinyMotionMode("flare") == SHINY_MOTION_FLARE);
     CHECK(shinyMotionMode("") == SHINY_MOTION_NONE);
     CHECK(shinyMotionMode("junk") == SHINY_MOTION_NONE);
     CHECK(shinyMotionMode(nullptr) == SHINY_MOTION_NONE);
