@@ -136,10 +136,10 @@ BarWidget {
   }
 
   function activateMotion(mode) {
-    root.expandedMotion = mode
     root.commit("motion", root.current("motion") === mode ? "none" : mode)
   }
 
+  readonly property int maxColors: 5
   readonly property var gradientColors: Look.asColorList(root.current("gradient"))
 
   readonly property string editingColorValue: {
@@ -171,6 +171,7 @@ BarWidget {
   }
 
   function addGradientColor() {
+    if (root.gradientColors.length >= root.maxColors) return
     var arr = root.gradientColors.slice()
     arr.push(arr.length ? arr[arr.length - 1] : "rgba(ffffffff)")
     root.commit("gradient", arr)
@@ -484,8 +485,20 @@ BarWidget {
             text: "+"
             foreground: root.settingsInk
             bordered: true
+            enabled: root.gradientColors.length < root.maxColors
+            opacity: enabled ? 1 : 0.4
             onClicked: root.addGradientColor()
           }
+        }
+
+        Text {
+          width: parent.width
+          textFormat: Text.PlainText
+          text: root.gradientColors.length + " / " + root.maxColors + " colors"
+          color: root.settingsInk
+          opacity: 0.55
+          font.family: root.settingsFont
+          font.pixelSize: Style.font.caption
         }
 
         Column {

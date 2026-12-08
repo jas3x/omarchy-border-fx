@@ -9,10 +9,11 @@ uses [Semantic Versioning](https://semver.org).
 ### Added
 
 - A Border FX settings widget in the bar. It exposes sliders for every
-  numeric look key, toggles for the boolean effects, a shiny/ripple switch,
-  and right-click reset on each slider. It writes the canonical
-  `plugins[]` entry through the control plane, so `shell.json` remains the
-  source of truth.
+  numeric look key, mutually exclusive motion toggles with per-effect
+  accordions, a shiny/ripple switch, right-click reset on each slider, and
+  a hue/saturation color wheel for up to five gradient stops. It writes the
+  canonical `plugins[]` entry through the control plane, so `shell.json`
+  remains the source of truth.
 - A motion layer with `orbit`, `breathe`, `heartbeat`, and experimental
   `edge` modes, tuned by `motionHz` and `motionDepth`. Motion works on both
   windows and shell chrome.
