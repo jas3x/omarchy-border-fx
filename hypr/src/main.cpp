@@ -9,7 +9,8 @@
 #include <hyprland/src/config/ConfigManager.hpp>
 #include <hyprland/src/desktop/state/FocusState.hpp>
 #include <hyprland/src/desktop/state/WindowState.hpp>
-#include <hyprland/src/desktop/view/Window.hpp>
+#include <hyprland/src/desktop/view/window/Window.hpp>
+#include <hyprland/src/desktop/view/window/WindowPresentation.hpp>
 #include <hyprland/src/event/EventBus.hpp>
 #include <hyprland/src/helpers/memory/Memory.hpp>
 #include <hyprland/src/render/Renderer.hpp>
@@ -18,7 +19,7 @@ using namespace Hyprutils::Memory;
 using namespace Desktop::View;
 
 static CShinyBorder* shinyOn(PHLWINDOW window) {
-    for (auto& d : window->m_windowDecorations) {
+    for (auto& d : window->presentation().decorations()) {
         if (auto* shiny = dynamic_cast<CShinyBorder*>(d.get()))
             return shiny;
     }
@@ -28,7 +29,7 @@ static CShinyBorder* shinyOn(PHLWINDOW window) {
 static void attach(PHLWINDOW window) {
     if (!validMapped(window) || shinyOn(window))
         return;
-    HyprlandAPI::addWindowDecoration(PHANDLE, window, makeUnique<CShinyBorder>(window));
+    HyprlandAPI::addWindowDecoration(PHANDLE, window, makeShared<CShinyBorder>(window));
 }
 
 APICALL EXPORT std::string PLUGIN_API_VERSION() {

@@ -39,15 +39,15 @@ class CShinyPassElement : public IPassElement {
         PHLWINDOWREF    window;             // CBorderPassElement fallback
     };
 
-    CShinyPassElement(const SData& data);
+    CShinyPassElement(const SData& data, Render::CRenderContext& ctx);
     virtual ~CShinyPassElement();
 
-    virtual std::vector<UP<IPassElement>> draw() override;
-    virtual bool                          needsLiveBlur() override;
-    virtual bool                          needsPrecomputeBlur() override;
-    virtual std::optional<CBox>           boundingBox() override;
-    virtual CRegion                       opaqueRegion() override;
-    virtual bool                          disableSimplification() override;
+    virtual std::vector<UP<IPassElement>> draw(Render::CRenderContext& ctx) override;
+    virtual bool                          needsLiveBlur(Render::CRenderContext& ctx) override;
+    virtual bool                          needsPrecomputeBlur(Render::CRenderContext& ctx) override;
+    virtual std::optional<CBox>           boundingBox(Render::CRenderContext& ctx) override;
+    virtual CRegion                       opaqueRegion(Render::CRenderContext& ctx) override;
+    virtual bool                          disableSimplification(Render::CRenderContext& ctx) override;
 
     virtual const char*                   passName() override {
         return "CShinyPassElement";

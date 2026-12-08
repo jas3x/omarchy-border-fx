@@ -16,7 +16,7 @@ class CShinyBorder : public IHyprWindowDecoration {
 
     virtual SDecorationPositioningInfo getPositioningInfo() override;
     virtual void                       onPositioningReply(const SDecorationPositioningReply& reply) override;
-    virtual void                       draw(PHLMONITOR pMonitor, float const& a) override;
+    virtual void                       draw(Render::CRenderContext& ctx, PHLMONITOR pMonitor, float const& a, const Render::SWindowRenderPresentation& presentation) override;
     virtual eDecorationType            getDecorationType() override;
     virtual void                       updateWindow(PHLWINDOW pWindow) override;
     virtual void                       damageEntire() override;

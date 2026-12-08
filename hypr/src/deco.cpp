@@ -8,9 +8,10 @@
 #include <vector>
 
 #include <hyprland/src/Compositor.hpp>
-#include <hyprland/src/desktop/Workspace.hpp>
+#include <hyprland/src/workspace/HLWorkspace.hpp>
 #include <hyprland/src/desktop/state/FocusState.hpp>
-#include <hyprland/src/desktop/view/Window.hpp>
+#include <hyprland/src/desktop/view/window/Window.hpp>
+#include <hyprland/src/desktop/view/window/WindowPresentation.hpp>
 #include <hyprland/src/output/Monitor.hpp>
 #include <hyprland/src/render/Renderer.hpp>
 #include <hyprland/src/render/decorations/DecorationPositioner.hpp>
@@ -190,13 +191,13 @@ CBox CShinyBorder::assignedBoxGlobal() {
     if (!PWINDOW->m_workspace)
         return box;
 
-    if (!PWINDOW->m_pinned)
+    if (!(PWINDOW->m_state & WINDOW_STATE_PINNED))
         box.translate(PWINDOW->m_workspace->m_renderOffset->value());
 
     return box;
 }
 
-void CShinyBorder::draw(PHLMONITOR pMonitor, float const& a) {
+void CShinyBorder::draw(Render::CRenderContext& ctx, PHLMONITOR pMonitor, float const& a, const Render::SWindowRenderPresentation& presentation) {
     if (!validMapped(m_window)) {
         stopPulse();
         return;
@@ -222,7 +223,7 @@ void CShinyBorder::draw(PHLMONITOR pMonitor, float const& a) {
         return;
 
     CBox outerBox = assignedBoxGlobal()
-                        .translate(-pMonitor->m_position + PWINDOW->m_floatingOffset)
+                        .translate(-pMonitor->m_position + PWINDOW->presentation().floatingOffset())
                         .scale(pMonitor->m_scale)
                         .round();
 
@@ -230,9 +231,9 @@ void CShinyBorder::draw(PHLMONITOR pMonitor, float const& a) {
         return;
 
     ShinyDrawShared shared{
-        .rounding      = sc<int>(PWINDOW->rounding() * pMonitor->m_scale),
-        .outerRound    = sc<int>((PWINDOW->rounding() + BORDERSIZE) * pMonitor->m_scale),
-        .roundingPower = PWINDOW->roundingPower(),
+        .rounding      = sc<int>(PWINDOW->presentation().rounding() * pMonitor->m_scale),
+        .outerRound    = sc<int>((PWINDOW->presentation().rounding() + BORDERSIZE) * pMonitor->m_scale),
+        .roundingPower = PWINDOW->presentation().roundingPower(),
         .a             = a,
         .borderSize    = BORDERSIZE,
         .colA          = sc<uint64_t>(g_cfg.colA->value()),
@@ -316,7 +317,7 @@ void CShinyBorder::draw(PHLMONITOR pMonitor, float const& a) {
         data.haloExpandPx  = shinyHaloExpandPx(
             shinyShaderThick(sc<float>(BORDERSIZE), sc<float>(pMonitor->m_scale)) * thickScale, data.specularHalo);
         data.window      = m_window;
-        g_pHyprRenderer->addPassElement(makeUnique<CShinyPassElement>(data));
+        g_pHyprRenderer->addPassElement(ctx, makeUnique<CShinyPassElement>(data, ctx));
         return;
     }
 
@@ -332,7 +333,7 @@ void CShinyBorder::draw(PHLMONITOR pMonitor, float const& a) {
     fallback.customPos = customPos;
     fallback.window    = m_window;
     for (auto& el : shinyLinearFallbackElements(fallback, pMonitor->m_scale))
-        g_pHyprRenderer->addPassElement(std::move(el));
+        g_pHyprRenderer->addPassElement(ctx, std::move(el));
 }
 
 eDecorationType CShinyBorder::getDecorationType() {
