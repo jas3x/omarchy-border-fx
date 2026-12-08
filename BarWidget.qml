@@ -32,7 +32,7 @@ BarWidget {
   property bool popupOpen: false
   property string inFlightJson: ""
   property string queuedJson: ""
-  property string expandedMotion: ""
+  property string expandedKey: ""
   property var colorEdit: null
 
   readonly property var motionEffects: [
@@ -157,6 +157,10 @@ BarWidget {
     root.commit("motion", root.current("motion") === mode ? "none" : mode)
   }
 
+  function toggleExpanded(key) {
+    root.expandedKey = root.expandedKey === key ? "" : key
+  }
+
   readonly property int maxColors: 5
   readonly property var gradientColors: Look.asColorList(root.current("gradient"))
 
@@ -208,6 +212,7 @@ BarWidget {
     root.popupOpen = false
     root.draft = ({})
     root.colorEdit = null
+    root.expandedKey = ""
   }
 
   function scrollToThumb(y) {
@@ -316,19 +321,7 @@ BarWidget {
 
         PanelSeparator { foreground: root.settingsInk }
 
-        SectionLabel { text: "RENDERER" }
-
-        ButtonGroup {
-          width: parent.width
-          foreground: root.settingsInk
-          fontFamily: root.settingsFont
-          options: [
-            { value: "shiny", label: "SHINY" },
-            { value: "ripple", label: "RIPPLE" }
-          ]
-          value: String(root.current("effect") || "shiny")
-          onChanged: function(value) { root.commit("effect", value) }
-        }
+        SectionLabel { text: "EFFECTS" }
 
         PanelSeparator { foreground: root.settingsInk }
 
@@ -344,7 +337,7 @@ BarWidget {
             spacing: Style.space(5)
 
             readonly property bool active: String(root.current("motion")) === modelData.mode
-            readonly property bool expanded: root.expandedMotion === modelData.mode
+            readonly property bool expanded: root.expandedKey === "motion:" + modelData.mode
 
             Item {
               width: parent.width
@@ -389,7 +382,7 @@ BarWidget {
                 MouseArea {
                   anchors.fill: parent
                   cursorShape: Qt.PointingHandCursor
-                  onClicked: root.expandedMotion = motionRow.expanded ? "" : motionRow.modelData.mode
+                  onClicked: root.toggleExpanded("motion:" + motionRow.modelData.mode)
                 }
               }
 
@@ -427,17 +420,24 @@ BarWidget {
 
         SectionLabel { text: "RING" }
 
-        SliderSetting { settingKey: "borderSize"; label: "BORDER SIZE" }
-        ToggleSetting { settingKey: "activeOnly"; label: "ACTIVE WINDOW ONLY" }
-        ToggleSetting { settingKey: "pulse"; label: "PULSE" }
-        SliderSetting { settingKey: "pulseHz"; label: "PULSE RATE" }
+        EffectRow {
+          title: "BORDER & PULSE"
+          showToggle: false
+          expanded: root.expandedKey === "ring"
+          onExpandToggled: root.toggleExpanded("ring")
 
-        Column {
-          width: parent.width
-          spacing: Style.space(8)
-          visible: root.current("effect") === "shiny"
+          SliderSetting { settingKey: "borderSize"; label: "BORDER SIZE" }
+          ToggleSetting { settingKey: "activeOnly"; label: "ACTIVE WINDOW ONLY" }
+          ToggleSetting { settingKey: "pulse"; label: "PULSE" }
+          SliderSetting { settingKey: "pulseHz"; label: "PULSE RATE" }
+        }
 
-          SectionLabel { text: "SHINY" }
+        EffectRow {
+          title: "SHINY"
+          active: root.current("effect") === "shiny"
+          expanded: root.expandedKey === "shiny"
+          onActivated: root.commit("effect", "shiny")
+          onExpandToggled: root.toggleExpanded("shiny")
 
           SliderSetting { settingKey: "pinDeg"; label: "LIGHT DIRECTION" }
           SliderSetting { settingKey: "angleOffset"; label: "ANGLE OFFSET" }
@@ -451,12 +451,12 @@ BarWidget {
           ToggleSetting { settingKey: "specularHalo"; label: "SPECULAR HALO" }
         }
 
-        Column {
-          width: parent.width
-          spacing: Style.space(8)
-          visible: root.current("effect") === "ripple"
-
-          SectionLabel { text: "RIPPLE" }
+        EffectRow {
+          title: "RIPPLE"
+          active: root.current("effect") === "ripple"
+          expanded: root.expandedKey === "ripple"
+          onActivated: root.commit("effect", "ripple")
+          onExpandToggled: root.toggleExpanded("ripple")
 
           SliderSetting { settingKey: "rippleFreq"; label: "RIPPLE FREQUENCY" }
           SliderSetting { settingKey: "rippleSpeed"; label: "RIPPLE SPEED" }
@@ -655,6 +655,88 @@ BarWidget {
     font.family: root.settingsFont
     font.pixelSize: Style.font.caption
     font.bold: true
+  }
+
+  // One effect per row: toggle, chevron, and its own settings body. Only the
+  // color editor stays outside these dropdowns.
+  component EffectRow: Column {
+    id: effectRow
+    property string title: ""
+    property bool active: false
+    property bool expanded: false
+    property bool showToggle: true
+    signal activated()
+    signal expandToggled()
+    default property alias content: body.data
+
+    width: parent ? parent.width : 0
+    spacing: Style.space(5)
+
+    Item {
+      width: parent.width
+      height: Math.max(effectTitle.implicitHeight, effectSwitch.implicitHeight, effectChevron.implicitHeight)
+
+      Text {
+        id: effectTitle
+        anchors.left: parent.left
+        anchors.verticalCenter: parent.verticalCenter
+        textFormat: Text.PlainText
+        text: effectRow.title
+        color: root.settingsInk
+        opacity: effectRow.active ? 1 : 0.7
+        font.family: root.settingsFont
+        font.pixelSize: Style.font.caption
+        font.bold: true
+      }
+
+      ToggleSwitch {
+        id: effectSwitch
+        visible: effectRow.showToggle
+        anchors.right: effectChevron.left
+        anchors.rightMargin: Style.space(8)
+        anchors.verticalCenter: parent.verticalCenter
+        checked: effectRow.active
+        foreground: root.settingsInk
+        interactive: false
+      }
+
+      Text {
+        id: effectChevron
+        anchors.right: parent.right
+        anchors.verticalCenter: parent.verticalCenter
+        width: Style.space(20)
+        horizontalAlignment: Text.AlignRight
+        textFormat: Text.PlainText
+        text: effectRow.expanded ? "󰅃" : "󰅀"
+        color: root.settingsInk
+        opacity: 0.65
+        font.family: root.settingsFont
+        font.pixelSize: Style.font.caption
+
+        MouseArea {
+          anchors.fill: parent
+          cursorShape: Qt.PointingHandCursor
+          onClicked: effectRow.expandToggled()
+        }
+      }
+
+      MouseArea {
+        anchors.fill: parent
+        anchors.rightMargin: Style.space(28)
+        cursorShape: Qt.PointingHandCursor
+        onClicked: {
+          if (effectRow.showToggle) effectRow.activated()
+          else effectRow.expandToggled()
+        }
+      }
+    }
+
+    Column {
+      id: body
+      width: parent.width
+      spacing: Style.space(5)
+      visible: effectRow.expanded
+    }
   }
 
   component SliderSetting: Column {
