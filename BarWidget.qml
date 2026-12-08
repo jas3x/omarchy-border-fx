@@ -48,6 +48,24 @@ BarWidget {
     { key: "baseColor", label: "WRAP" }
   ]
 
+  // colA/colB are the fallback comet when the ramp has fewer than two
+  // colors. With a multi-stop ramp they are ignored by the shader, so do
+  // not offer edits that cannot show up.
+  readonly property var visibleColorTargets: {
+    var out = []
+    for (var i = 0; i < root.colorTargets.length; i++) {
+      var target = root.colorTargets[i]
+      if (target.key === "baseColor" || root.gradientColors.length < 2)
+        out.push(target)
+    }
+    return out
+  }
+
+  onPopupOpenChanged: {
+    if (root.popupOpen && !root.colorEdit && root.gradientColors.length > 0)
+      root.editGradientColor(0)
+  }
+
   function current(key) {
     if (Object.prototype.hasOwnProperty.call(root.draft, key))
       return root.draft[key]
@@ -538,8 +556,20 @@ BarWidget {
           }
         }
 
+        Text {
+          width: parent.width
+          visible: root.gradientColors.length >= 2
+          textFormat: Text.PlainText
+          text: "With two or more ramp colors, the highlight and shoulder swatches are unused."
+          color: root.settingsInk
+          opacity: 0.55
+          wrapMode: Text.WordWrap
+          font.family: root.settingsFont
+          font.pixelSize: Style.font.caption
+        }
+
         Repeater {
-          model: root.colorTargets
+          model: root.visibleColorTargets
 
           delegate: Item {
             required property var modelData

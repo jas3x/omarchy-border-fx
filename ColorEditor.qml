@@ -176,6 +176,7 @@ Column {
     MouseArea {
       anchors.fill: parent
       cursorShape: Qt.CrossCursor
+      preventStealing: true
       onPressed: function(mouse) {
         root.picking = true
         root.pickAt(mouse.x, mouse.y, wheel)
