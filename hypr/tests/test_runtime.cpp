@@ -842,6 +842,10 @@ static void checkMotion() {
     CHECK(std::fabs(shinyMotionHaloPx(SHINY_MOTION_EDGE, pi * 0.5f, 1.f) - 10.f) < 1e-5f);
     CHECK(shinyMotionHaloPx(SHINY_MOTION_EDGE, -pi * 0.5f, 1.f) == 0.f);
     CHECK(shinyMotionHaloPx(SHINY_MOTION_ORBIT, pi * 0.5f, 1.f) == 0.f);
+
+    CHECK(std::fabs(shinyMotionLobeScale(SHINY_MOTION_ORBIT, pi * 0.25f, 0.5f) - 1.1f) < 1e-5f);
+    CHECK(std::fabs(shinyMotionLobeScale(SHINY_MOTION_BREATHE, pi * 0.5f, 0.5f) - 1.125f) < 1e-5f);
+    CHECK(shinyMotionLobeScale(SHINY_MOTION_NONE, pi, 1.f) == 1.f);
 }
 
 int main() {

@@ -202,3 +202,13 @@ function motionHaloPx(mode, phase, depth) {
   var d = Math.max(0, Math.min(1, Number(depth)))
   return d * 10 * (0.5 + 0.5 * Math.sin(phase))
 }
+
+function motionLobeScale(mode, phase, depth) {
+  var m = motionMode(mode)
+  var d = Math.max(0, Math.min(1, Number(depth)))
+  if (m === "orbit")
+    return 1 + d * 0.2 * Math.sin(phase * 2)
+  if (m === "breathe")
+    return 1 + d * 0.25 * Math.sin(phase)
+  return 1
+}

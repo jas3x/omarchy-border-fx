@@ -321,6 +321,7 @@ void CShinyBorder::draw(Render::CRenderContext& ctx, PHLMONITOR pMonitor, float 
     }
     drawAngle  = shinyWrapAngle(drawAngle + shinyMotionAngle(motion, motionPhase));
     thickScale *= shinyMotionThickScale(motion, motionPhase, motionDepth());
+    lobe       *= shinyMotionLobeScale(motion, motionPhase, motionDepth());
     // Shimmer is exclusive with pulse: zero uniforms take the shader's
     // nominal branch, and the shimmer channels modulate angle/lobe here.
     // Ripple keeps compositor time even when pulse is off (crest is f(time)).

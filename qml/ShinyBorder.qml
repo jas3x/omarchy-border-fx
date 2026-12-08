@@ -85,6 +85,7 @@ Item {
   readonly property real _motionPhase: Shimmer.motionPhase(_motionTime, motionHz)
   readonly property real _motionAngle: Shimmer.motionAngle(motion, _motionPhase)
   readonly property real _motionThick: Shimmer.motionThickScale(motion, _motionPhase, motionDepth)
+  readonly property real _motionLobe: Shimmer.motionLobeScale(motion, _motionPhase, motionDepth)
   readonly property real _motionHalo: Shimmer.motionHaloPx(motion, _motionPhase, motionDepth)
   readonly property bool _edgeOn: Shimmer.motionMode(motion) === "edge"
   readonly property int _tickMs: Math.min(
@@ -95,9 +96,9 @@ Item {
   readonly property real _drawnAngle: Shimmer.wrapAngle((_shimmerOn
       ? Shimmer.wrapAngle(_baseAngle + _shimmerAngle)
       : _baseAngle) + _motionAngle)
-  readonly property real _drawnLobe: _shimmerOn
+  readonly property real _drawnLobe: (_shimmerOn
       ? Shimmer.lobe(lobe, _shimmerScale)
-      : Math.max(lobe, 0.04)
+      : Math.max(lobe, 0.04)) * _motionLobe
   readonly property real _thickScale: (_shimmerOn
       ? Shimmer.thickScale(_shimmerScale)
       : 1) * _motionThick

@@ -181,6 +181,9 @@ function checkShimmer() {
   check(approx(Shimmer.motionHaloPx("edge", Math.PI / 2, 1), 10, 1e-6), "edge halo peak")
   check(Shimmer.motionHaloPx("edge", -Math.PI / 2, 1) === 0, "edge halo trough")
   check(Shimmer.motionHaloPx("orbit", Math.PI / 2, 1) === 0, "orbit has no halo")
+  check(approx(Shimmer.motionLobeScale("orbit", Math.PI / 4, 0.5), 1.1, 1e-6), "orbit lobe wobble")
+  check(approx(Shimmer.motionLobeScale("breathe", Math.PI / 2, 0.5), 1.125, 1e-6), "breathe lobe swell")
+  check(Shimmer.motionLobeScale("none", Math.PI, 1) === 1, "no motion lobe")
 }
 
 function rgba(r, g, b, a) {

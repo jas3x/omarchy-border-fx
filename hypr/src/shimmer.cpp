@@ -176,3 +176,12 @@ float shinyMotionHaloPx(ShinyMotion mode, float phase, float depth) {
     const float d = std::clamp(depth, 0.f, 1.f);
     return d * 10.f * (0.5f + 0.5f * std::sin(phase));
 }
+
+float shinyMotionLobeScale(ShinyMotion mode, float phase, float depth) {
+    const float d = std::clamp(depth, 0.f, 1.f);
+    if (mode == SHINY_MOTION_ORBIT)
+        return 1.f + d * 0.2f * std::sin(phase * 2.f);
+    if (mode == SHINY_MOTION_BREATHE)
+        return 1.f + d * 0.25f * std::sin(phase);
+    return 1.f;
+}

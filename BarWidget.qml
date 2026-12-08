@@ -14,8 +14,8 @@ BarWidget {
   id: root
   moduleName: "wmfeht.border-fx"
 
-  readonly property color settingsInk: root.bar ? root.settingsInk : Commons.Color.foreground
-  readonly property string settingsFont: root.bar ? root.settingsFont : Style.font.family
+  readonly property color settingsInk: root.bar ? root.bar.foreground : Commons.Color.foreground
+  readonly property string settingsFont: root.bar ? root.bar.fontFamily : Style.font.family
   readonly property string pluginId: "wmfeht.border-fx"
   readonly property var borderService: bar && bar.shell && typeof bar.shell.serviceFor === "function"
     ? bar.shell.serviceFor(root.pluginId) : null
@@ -26,12 +26,27 @@ BarWidget {
   readonly property string launcherPath: root.borderService && typeof root.borderService.launcher === "function"
     ? root.borderService.launcher() : ""
 
-  // Live slider values while a pointer is down. A release writes the value
-  // through the CLI; the service's file watch applies it a moment later.
+  // Live values while a pointer is down. A release writes the value through
+  // the CLI; the service's file watch applies it a moment later.
   property var draft: ({})
   property bool popupOpen: false
   property string inFlightJson: ""
   property string queuedJson: ""
+  property string expandedMotion: ""
+  property var colorEdit: null
+
+  readonly property var motionEffects: [
+    { mode: "orbit", label: "ORBIT", desc: "The highlight sweeps around the ring while its lit band gently widens and narrows." },
+    { mode: "breathe", label: "BREATHE", desc: "A slow swell of ring thickness and lit-band width, then a slow settle." },
+    { mode: "heartbeat", label: "HEARTBEAT", desc: "A sharp double thump in thickness, followed by a rest." },
+    { mode: "edge", label: "EDGE", desc: "Experimental: a halo pushes outward past the border instead of staying on it." }
+  ]
+
+  readonly property var colorTargets: [
+    { key: "colA", label: "HIGHLIGHT" },
+    { key: "colB", label: "SHOULDER" },
+    { key: "baseColor", label: "WRAP" }
+  ]
 
   function current(key) {
     if (Object.prototype.hasOwnProperty.call(root.draft, key))
@@ -53,24 +68,12 @@ BarWidget {
     root.draft = next
   }
 
-  readonly property var motionModes: ["none", "orbit", "breathe", "heartbeat", "edge"]
-
-  function motionLabel(mode) {
-    return String(mode || "none").toUpperCase()
-  }
-
-  function cycleMotion() {
-    var i = root.motionModes.indexOf(String(root.current("motion") || "none"))
-    if (i < 0) i = 0
-    root.commit("motion", root.motionModes[(i + 1) % root.motionModes.length])
-  }
-
   function formatValue(key, value) {
     var n = Number(value)
     if (!isFinite(n)) return String(value)
     var unit = ""
     if (key === "pinDeg" || key === "angleOffset" || key === "shimmerDeg") unit = "°"
-    else if (key === "shimmerHz" || key === "pulseHz") unit = " Hz"
+    else if (key === "shimmerHz" || key === "pulseHz" || key === "motionHz") unit = " Hz"
     else if (key === "shimmerScaleMin" || key === "shimmerScaleMax") unit = "×"
     if (Look.INT_RANGE[key]) return Math.round(n) + unit
     return n.toFixed(n < 0.1 ? 3 : 2) + unit
@@ -127,9 +130,73 @@ BarWidget {
     root.queueEntry(root.buildEntry({}, [key]))
   }
 
+  function resetKeys(keys) {
+    for (var i = 0; i < keys.length; i++) root.clearDraft(keys[i])
+    root.queueEntry(root.buildEntry({}, keys))
+  }
+
+  function activateMotion(mode) {
+    root.expandedMotion = mode
+    root.commit("motion", root.current("motion") === mode ? "none" : mode)
+  }
+
+  readonly property var gradientColors: Look.asColorList(root.current("gradient"))
+
+  readonly property string editingColorValue: {
+    var edit = root.colorEdit
+    if (!edit) return ""
+    if (edit.kind === "gradient") return String(root.gradientColors[edit.index] || "")
+    return String(root.current(edit.key) || "")
+  }
+
+  function editGradientColor(index) {
+    root.colorEdit = { kind: "gradient", index: index }
+  }
+
+  function editKeyColor(key) {
+    root.colorEdit = { kind: "key", key: key }
+  }
+
+  function applyEditedColor(value) {
+    var edit = root.colorEdit
+    if (!edit || !value) return
+    if (edit.kind === "gradient") {
+      var arr = root.gradientColors.slice()
+      if (edit.index < 0 || edit.index >= arr.length) return
+      arr[edit.index] = value
+      root.commit("gradient", arr)
+    } else {
+      root.commit(edit.key, value)
+    }
+  }
+
+  function addGradientColor() {
+    var arr = root.gradientColors.slice()
+    arr.push(arr.length ? arr[arr.length - 1] : "rgba(ffffffff)")
+    root.commit("gradient", arr)
+    root.editGradientColor(arr.length - 1)
+  }
+
+  function removeGradientColor(index) {
+    var arr = root.gradientColors.slice()
+    if (arr.length <= 1) return
+    arr.splice(index, 1)
+    root.colorEdit = null
+    root.commit("gradient", arr)
+  }
+
   function close() {
     root.popupOpen = false
     root.draft = ({})
+    root.colorEdit = null
+  }
+
+  function scrollToThumb(y) {
+    var trackH = scrollTrack.height
+    var thumbH = scrollThumb.height
+    var maxScroll = Math.max(0, flick.contentHeight - flick.height)
+    var frac = trackH > thumbH ? Math.max(0, Math.min(1, (y - thumbH / 2) / (trackH - thumbH))) : 0
+    flick.contentY = frac * maxScroll
   }
 
   implicitWidth: button.implicitWidth
@@ -160,8 +227,8 @@ BarWidget {
     bar: root.bar
     owner: root
     open: root.popupOpen
-    contentWidth: popup.fittedContentWidth(Style.space(330))
-    contentHeight: popup.fittedContentHeight(Style.space(430), Style.space(560))
+    contentWidth: popup.fittedContentWidth(Style.space(360))
+    contentHeight: popup.fittedContentHeight(Style.space(470), Style.space(620))
 
     Flickable {
       id: flick
@@ -171,9 +238,23 @@ BarWidget {
       clip: true
       boundsBehavior: Flickable.StopAtBounds
 
+      WheelHandler {
+        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+        onWheel: function(event) {
+          var delta = event.pixelDelta.y * 2 || event.angleDelta.y / 120 * Style.space(54)
+          if (delta === 0) {
+            event.accepted = false
+            return
+          }
+          var bottom = Math.max(0, flick.contentHeight - flick.height)
+          flick.contentY = Math.max(0, Math.min(bottom, flick.contentY - delta))
+          event.accepted = true
+        }
+      }
+
       Column {
         id: settingsColumn
-        width: flick.width
+        width: flick.width - Style.space(10)
         spacing: Style.space(9)
 
         Item {
@@ -194,7 +275,7 @@ BarWidget {
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
             textFormat: Text.PlainText
-            text: root.borderService ? "LIVE" : "SERVICE OFFLINE"
+            text: root.borderService && root.launcherPath ? "LIVE" : "SERVICE OFFLINE"
             color: root.settingsInk
             opacity: 0.55
             font.family: root.settingsFont
@@ -206,7 +287,7 @@ BarWidget {
         Text {
           width: parent.width
           textFormat: Text.PlainText
-          text: "Changes apply when you release a slider. Right-click a slider to reset it."
+          text: "Release a slider to apply. Right-click resets it. The list scrolls without changing values."
           color: root.settingsInk
           opacity: 0.65
           wrapMode: Text.WordWrap
@@ -216,60 +297,118 @@ BarWidget {
 
         PanelSeparator { foreground: root.settingsInk }
 
-        Item {
+        SectionLabel { text: "RENDERER" }
+
+        ButtonGroup {
           width: parent.width
-          height: Math.max(effectLabel.implicitHeight, effectSwitch.implicitHeight)
-
-          Text {
-            id: effectLabel
-            anchors.verticalCenter: parent.verticalCenter
-            textFormat: Text.PlainText
-            text: "RIPPLE EFFECT"
-            color: root.settingsInk
-            opacity: 0.7
-            font.family: root.settingsFont
-            font.pixelSize: Style.font.caption
-            font.bold: true
-          }
-
-          ToggleSwitch {
-            id: effectSwitch
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            checked: root.current("effect") === "ripple"
-            foreground: root.settingsInk
-            interactive: false
-          }
-
-          MouseArea {
-            anchors.fill: parent
-            cursorShape: Qt.PointingHandCursor
-            onClicked: root.commit("effect", root.current("effect") === "ripple" ? "shiny" : "ripple")
-          }
-        }
-
-        Button {
-          width: parent.width
-          text: "MOTION · " + root.motionLabel(root.current("motion"))
           foreground: root.settingsInk
-          bordered: true
-          onClicked: root.cycleMotion()
+          fontFamily: root.settingsFont
+          options: [
+            { value: "shiny", label: "SHINY" },
+            { value: "ripple", label: "RIPPLE" }
+          ]
+          value: String(root.current("effect") || "shiny")
+          onChanged: function(value) { root.commit("effect", value) }
         }
 
-        SliderSetting {
-          settingKey: "motionHz"
-          label: "MOTION RATE"
-          visible: root.current("motion") !== "none"
+        PanelSeparator { foreground: root.settingsInk }
+
+        SectionLabel { text: "MOTION" }
+
+        Repeater {
+          model: root.motionEffects
+
+          delegate: Column {
+            id: motionRow
+            required property var modelData
+            width: settingsColumn.width
+            spacing: Style.space(5)
+
+            readonly property bool active: String(root.current("motion")) === modelData.mode
+            readonly property bool expanded: root.expandedMotion === modelData.mode
+
+            Item {
+              width: parent.width
+              height: Math.max(motionLabel.implicitHeight, motionSwitch.implicitHeight, motionChevron.implicitHeight)
+
+              Text {
+                id: motionLabel
+                anchors.left: parent.left
+                anchors.verticalCenter: parent.verticalCenter
+                textFormat: Text.PlainText
+                text: motionRow.modelData.label
+                color: root.settingsInk
+                opacity: motionRow.active ? 1 : 0.7
+                font.family: root.settingsFont
+                font.pixelSize: Style.font.caption
+                font.bold: true
+              }
+
+              ToggleSwitch {
+                id: motionSwitch
+                anchors.right: motionChevron.left
+                anchors.rightMargin: Style.space(8)
+                anchors.verticalCenter: parent.verticalCenter
+                checked: motionRow.active
+                foreground: root.settingsInk
+                interactive: false
+              }
+
+              Text {
+                id: motionChevron
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                width: Style.space(20)
+                horizontalAlignment: Text.AlignRight
+                textFormat: Text.PlainText
+                text: motionRow.expanded ? "󰅃" : "󰅀"
+                color: root.settingsInk
+                opacity: 0.65
+                font.family: root.settingsFont
+                font.pixelSize: Style.font.caption
+
+                MouseArea {
+                  anchors.fill: parent
+                  cursorShape: Qt.PointingHandCursor
+                  onClicked: root.expandedMotion = motionRow.expanded ? "" : motionRow.modelData.mode
+                }
+              }
+
+              MouseArea {
+                anchors.fill: parent
+                anchors.rightMargin: Style.space(28)
+                cursorShape: Qt.PointingHandCursor
+                onClicked: root.activateMotion(motionRow.modelData.mode)
+              }
+            }
+
+            Column {
+              width: parent.width
+              spacing: Style.space(5)
+              visible: motionRow.expanded
+
+              Text {
+                width: parent.width
+                textFormat: Text.PlainText
+                text: motionRow.modelData.desc
+                color: root.settingsInk
+                opacity: 0.6
+                wrapMode: Text.WordWrap
+                font.family: root.settingsFont
+                font.pixelSize: Style.font.caption
+              }
+
+              SliderSetting { settingKey: "motionHz"; label: "RATE" }
+              SliderSetting { settingKey: "motionDepth"; label: "DEPTH" }
+            }
+          }
         }
 
-        SliderSetting {
-          settingKey: "motionDepth"
-          label: "MOTION DEPTH"
-          visible: root.current("motion") !== "none"
-        }
+        PanelSeparator { foreground: root.settingsInk }
+
+        SectionLabel { text: "RING" }
 
         SliderSetting { settingKey: "borderSize"; label: "BORDER SIZE" }
-
         ToggleSetting { settingKey: "activeOnly"; label: "ACTIVE WINDOW ONLY" }
         ToggleSetting { settingKey: "pulse"; label: "PULSE" }
         SliderSetting { settingKey: "pulseHz"; label: "PULSE RATE" }
@@ -308,6 +447,159 @@ BarWidget {
           SliderSetting { settingKey: "rippleOriginY"; label: "ORIGIN Y" }
           SliderSetting { settingKey: "rippleFade"; label: "RIPPLE FADE" }
         }
+
+        PanelSeparator { foreground: root.settingsInk }
+
+        SectionLabel { text: "COLORS" }
+
+        Flow {
+          width: parent.width
+          spacing: Style.space(5)
+
+          Repeater {
+            model: root.gradientColors
+
+            delegate: Rectangle {
+              required property var modelData
+              required property int index
+              width: Style.space(24)
+              height: width
+              radius: Style.cornerRadius
+              color: Look.toQtColor(modelData)
+              border.width: Math.max(1, Style.space(root.colorEdit && root.colorEdit.kind === "gradient" && root.colorEdit.index === index ? 2 : 1))
+              border.color: root.colorEdit && root.colorEdit.kind === "gradient" && root.colorEdit.index === index
+                ? root.settingsInk : Qt.darker(root.settingsInk, 1.4)
+
+              MouseArea {
+                anchors.fill: parent
+                cursorShape: Qt.PointingHandCursor
+                onClicked: root.editGradientColor(index)
+              }
+            }
+          }
+
+          Button {
+            width: Style.space(28)
+            height: Style.space(24)
+            text: "+"
+            foreground: root.settingsInk
+            bordered: true
+            onClicked: root.addGradientColor()
+          }
+        }
+
+        Column {
+          width: parent.width
+          spacing: Style.space(5)
+
+          Button {
+            width: parent.width
+            text: "REMOVE SELECTED COLOR"
+            foreground: root.settingsInk
+            bordered: true
+            enabled: root.colorEdit && root.colorEdit.kind === "gradient" && root.gradientColors.length > 1
+            opacity: enabled ? 1 : 0.4
+            onClicked: if (root.colorEdit) root.removeGradientColor(root.colorEdit.index)
+          }
+
+          Button {
+            width: parent.width
+            text: "MATCH OMARCHY THEME"
+            foreground: root.settingsInk
+            bordered: true
+            onClicked: {
+              root.colorEdit = null
+              root.resetKeys(["gradient", "gradientCw", "gradientPositions", "gradientPositionsCw", "colA", "colB", "baseColor"])
+            }
+          }
+
+          Text {
+            width: parent.width
+            textFormat: Text.PlainText
+            text: "Clears color overrides so the Omarchy theme drives windows and shell chrome."
+            color: root.settingsInk
+            opacity: 0.55
+            wrapMode: Text.WordWrap
+            font.family: root.settingsFont
+            font.pixelSize: Style.font.caption
+          }
+        }
+
+        Repeater {
+          model: root.colorTargets
+
+          delegate: Item {
+            required property var modelData
+            width: settingsColumn.width
+            height: Math.max(targetLabel.implicitHeight, targetSwatch.height)
+
+            Text {
+              id: targetLabel
+              anchors.left: parent.left
+              anchors.verticalCenter: parent.verticalCenter
+              textFormat: Text.PlainText
+              text: modelData.label
+              color: root.settingsInk
+              opacity: 0.7
+              font.family: root.settingsFont
+              font.pixelSize: Style.font.caption
+              font.bold: true
+            }
+
+            Rectangle {
+              id: targetSwatch
+              anchors.right: parent.right
+              anchors.verticalCenter: parent.verticalCenter
+              width: Style.space(24)
+              height: width
+              radius: Style.cornerRadius
+              color: Look.toQtColor(root.current(modelData.key))
+              border.width: Math.max(1, Style.space(root.colorEdit && root.colorEdit.kind === "key" && root.colorEdit.key === modelData.key ? 2 : 1))
+              border.color: root.colorEdit && root.colorEdit.kind === "key" && root.colorEdit.key === modelData.key
+                ? root.settingsInk : Qt.darker(root.settingsInk, 1.4)
+
+              MouseArea {
+                anchors.fill: parent
+                cursorShape: Qt.PointingHandCursor
+                onClicked: root.editKeyColor(modelData.key)
+              }
+            }
+          }
+        }
+
+        ColorEditor {
+          width: parent.width
+          bar: root.bar
+          visible: root.colorEdit !== null
+          colorValue: root.editingColorValue
+          onEdited: function(value) { root.applyEditedColor(value) }
+        }
+      }
+    }
+
+    Rectangle {
+      id: scrollTrack
+      anchors.right: parent.right
+      anchors.top: parent.top
+      anchors.bottom: parent.bottom
+      width: Style.space(4)
+      color: "transparent"
+
+      Rectangle {
+        id: scrollThumb
+        width: parent.width
+        radius: width / 2
+        color: root.settingsInk
+        opacity: flick.contentHeight > flick.height ? 0.35 : 0
+        y: flick.visibleArea.yPosition * scrollTrack.height
+        height: Math.max(Style.space(24), flick.visibleArea.heightRatio * scrollTrack.height)
+      }
+
+      MouseArea {
+        anchors.fill: parent
+        cursorShape: Qt.PointingHandCursor
+        onPressed: function(mouse) { root.scrollToThumb(mouse.y) }
+        onPositionChanged: function(mouse) { if (pressed) root.scrollToThumb(mouse.y) }
       }
     }
   }
@@ -362,7 +654,7 @@ BarWidget {
       }
     }
 
-    PanelSlider {
+    FxSlider {
       id: slider
       width: parent.width
       bar: root.bar

@@ -131,3 +131,7 @@ float shinyMotionThickScale(ShinyMotion mode, float phase, float depth);
 
 // Extra draw/damage bleed beyond the border for the edge burst, in px.
 float shinyMotionHaloPx(ShinyMotion mode, float phase, float depth);
+
+// Multiplier on the lit-band half-width. Orbit wobbles it twice per turn;
+// breathe opens and closes it with the thickness swell.
+float shinyMotionLobeScale(ShinyMotion mode, float phase, float depth);
