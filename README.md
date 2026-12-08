@@ -1,5 +1,31 @@
 # omarchy-border-fx
 
+A fork of [wmfeht/omarchy-border-fx](https://github.com/wmfeht/omarchy-border-fx),
+maintained by [jas3x](https://github.com/jas3x). Upstream’s Border FX look is
+unchanged; this fork adds a Hyprland 0.57 port, a visual settings panel, new
+motion modes, and a full color editor.
+
+## Fork additions
+
+- **Hyprland 0.57 support:** ported the window ring to the current
+  `CRenderContext` rendering API, moved headers, presentation accessors, and
+  pass-element signatures.
+- **Visual FX settings widget:** an `FX` bar widget with a scrollable settings
+  popup, sliders, toggles, per-effect dropdowns, and a draggable scrollbar.
+- **Scroll-safe controls:** sliders ignore mouse-wheel scrolling, so moving
+  through the settings list cannot change a value by accident.
+- **Motion modes:** Orbit, Breathe, Heartbeat, Edge, March, and Focus Flare.
+  Each effect has its own toggle and settings dropdown.
+- **Per-effect motion presets:** every motion effect remembers its own rate
+  and depth, with a reset-to-default button.
+- **Color editor:** a hue/saturation color wheel with brightness and alpha,
+  plus add/remove controls for up to five gradient stops.
+- **Color themes:** Matrix, Tokyo Night, Ember, Ice, Synthwave, Mono, or a fully
+  custom ramp. Preset themes lock the color controls until Custom is selected,
+  so leftover colors cannot partially override them.
+- **Theme matching:** clear color overrides to follow the current Omarchy
+  theme across windows and shell chrome.
+
 Animated border effects for [Omarchy](https://omarchy.org). The plugin
 draws a rounded-rect ring around Hyprland windows and Omarchy shell chrome
 (panels, notification toasts) and animates it with one of two renderers:
