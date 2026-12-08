@@ -610,14 +610,35 @@ BarWidget {
 
         SectionLabel { text: "COLORS" }
 
-        Dropdown {
+        Text {
           width: parent.width
-          label: "COLOR THEME"
-          options: ColorThemes.options()
-          value: root.colorTheme
-          foreground: root.settingsInk
-          fontFamily: root.settingsFont
-          onChanged: function(value) { root.applyColorTheme(value) }
+          textFormat: Text.PlainText
+          text: "COLOR THEME"
+          color: root.settingsInk
+          opacity: 0.55
+          font.family: root.settingsFont
+          font.pixelSize: Style.font.caption
+          font.bold: true
+        }
+
+        // Inline chips, not a popup: the theme list stays fully visible near
+        // the bottom of the screen where a dropdown would be clipped.
+        Flow {
+          width: parent.width
+          spacing: Style.space(5)
+
+          Repeater {
+            model: ColorThemes.options()
+
+            delegate: Button {
+              required property var modelData
+              text: modelData.label
+              foreground: root.settingsInk
+              bordered: true
+              selected: root.colorTheme === modelData.value
+              onClicked: root.applyColorTheme(modelData.value)
+            }
+          }
         }
 
         Text {
