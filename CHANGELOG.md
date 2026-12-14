@@ -4,7 +4,7 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project
 uses [Semantic Versioning](https://semver.org).
 
-## [0.3.0] - 2026-12-07
+## [0.3.0] - 2026-12-13
 
 ### Added
 
@@ -28,6 +28,10 @@ uses [Semantic Versioning](https://semver.org).
 - Ported the Hyprland window plugin to Hyprland 0.57's rendering API:
   moved headers, `CRenderContext`, the new pass-element signatures,
   presentation accessors, and scissor handling.
+- The window plugin no longer asserts when a layer surface unmaps and
+  Hyprland emits `window.active` for a window that is still tearing down.
+  The focus-flare handler and the extent/pulse sync loop now skip windows
+  that are not valid and mapped, the same guard the draw path uses.
 
 ## [0.2.1] - 2026-09-07
 

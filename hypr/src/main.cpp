@@ -217,9 +217,16 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
 
     g_onWindowOpen = Event::bus()->m_events.window.open.listen([](PHLWINDOW w) { attach(w); });
     g_onFocus      = Event::bus()->m_events.window.active.listen([](PHLWINDOW active, Desktop::eFocusReason) {
-        if (auto* d = shinyOn(active))
-            d->triggerFocusFlare();
+        // A layer surface unmap refocuses and emits window.active while a window can
+        // still be mid-teardown; presentation() asserts on that state. Same guard the
+        // draw path uses.
+        if (validMapped(active)) {
+            if (auto* d = shinyOn(active))
+                d->triggerFocusFlare();
+        }
         for (auto& w : Desktop::windowState()->windows()) {
+            if (!validMapped(w))
+                continue;
             if (auto* d = shinyOn(w)) {
                 d->syncExtents();
                 d->syncPulse();
